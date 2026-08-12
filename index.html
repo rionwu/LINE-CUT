@@ -4,13 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🎨 LINE 16 張貼圖自動切割器 (可自訂切割線)</title>
-    <!-- Open Graph 社交分享標籤 (適用於 GitHub Pages) -->
+    
+    <!-- Open Graph 社交分享標籤 -->
     <meta property="og:title" content="LINE 16 張貼圖自動切割器">
     <meta property="og:description" content="支援手動微調 4x4 切割線！16 張貼圖自動切割與 ZIP 打包工具，圖片不傳伺服器，100% 隱私安全。">
     <meta property="og:type" content="website">
     
     <!-- 引入 JSZip CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
     <style>
         :root {
             --primary-color: #00B900;
@@ -31,7 +33,7 @@
             margin: 0;
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            user-select: none; /* 避免拖曳切割線時選取到文字 */
+            user-select: none;
         }
 
         body {
@@ -310,7 +312,6 @@
             cursor: ew-resize;
         }
 
-        /* 擴大觸控與滑鼠感應區域 */
         .crop-line::after {
             content: '';
             position: absolute;
@@ -440,6 +441,61 @@
             margin-top: 15px;
         }
 
+        /* LINE 內建瀏覽器跳轉提示全螢幕 Modal */
+        .line-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.88);
+            z-index: 99999;
+            color: white;
+            padding: 20px;
+            box-sizing: border-box;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .line-arrow {
+            font-size: 3rem;
+            margin-right: 15px;
+            animation: bounce 1s infinite alternate;
+        }
+
+        .line-modal-content {
+            background: #222;
+            border: 2px solid var(--primary-color);
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 10px;
+            width: 100%;
+            max-width: 350px;
+            text-align: left;
+        }
+
+        .line-modal-content h3 {
+            color: var(--primary-color);
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .line-modal-content ol {
+            padding-left: 20px;
+            line-height: 1.8;
+            font-size: 0.95rem;
+            color: #ddd;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-10px); }
+        }
+
         /* Footer */
         footer {
             text-align: center;
@@ -463,7 +519,6 @@
             border: 1px solid #D8000C;
         }
 
-        /* Responsive Breakpoints */
         @media (max-width: 768px) {
             .sticker-grid {
                 grid-template-columns: repeat(2, 1fr);
@@ -479,12 +534,25 @@
 </head>
 <body>
 
+<!-- LINE 瀏覽器引導 Modal -->
+<div id="lineModal" class="line-modal">
+    <div class="line-arrow">↗️</div>
+    <div class="line-modal-content">
+        <h3>請改用預設瀏覽器開啟</h3>
+        <p style="margin-bottom: 10px; font-size: 0.9rem; color: #aaa;">LINE 內建瀏覽器不支援打包與下載功能：</p>
+        <ol>
+            <li>點擊右上角「 <strong>•••</strong> 」選單</li>
+            <li>選擇「 <strong>以預設瀏覽器開啟</strong> 」<br>(或 在 Safari / Chrome 中開啟)</li>
+        </ol>
+    </div>
+</div>
+
 <div class="container">
     <!-- Header -->
     <header>
         <h1>🎨 LINE 16 張貼圖自動切割器</h1>
         <p>一張圖片 ➔ 16 張貼圖 ➔ 一鍵下載 ZIP</p>
-        
+       
     </header>
 
     <!-- 流程指示列 -->
@@ -542,7 +610,6 @@
         <div class="preview-container">
             <div class="grid-overlay-wrapper" id="previewWrapper">
                 <img id="sourceImage" class="source-image" alt="貼圖總圖">
-                <!-- 切割線與號碼標籤容器 -->
                 <div id="linesContainer"></div>
                 <div id="labelsContainer"></div>
             </div>
@@ -574,6 +641,37 @@
 </div>
 
 <script>
+    // 偵測並處理 LINE 內建瀏覽器跳轉
+    function checkAndRedirectLineBrowser() {
+        const ua = navigator.userAgent || navigator.vendor || window.opera;
+        const isLine = ua.indexOf('Line') > -1 || ua.indexOf('LINE') > -1;
+
+        if (isLine) {
+            const currentUrl = window.location.href;
+            
+            // Android 用戶嘗試透過 intent 協議強跳 Chrome
+            if (/Android/i.test(ua)) {
+                const cleanUrl = currentUrl.replace(/^https?:\/\//, '');
+                window.location.href = `intent://${cleanUrl}#Intent;scheme=https;package=com.android.chrome;end`;
+                setTimeout(() => {
+                    document.getElementById('lineModal').style.display = 'flex';
+                }, 1000);
+            } 
+            // iOS/其他 用戶嘗試加上 openExternalBrowser 參數，若無效則顯示 Modal 引導
+            else {
+                if (currentUrl.indexOf('openExternalBrowser=1') === -1) {
+                    const delimiter = currentUrl.indexOf('?') > -1 ? '&' : '?';
+                    window.location.href = currentUrl + delimiter + 'openExternalBrowser=1';
+                } else {
+                    document.getElementById('lineModal').style.display = 'flex';
+                }
+            }
+        }
+    }
+
+    // 頁面初始化執行 LINE 偵測
+    checkAndRedirectLineBrowser();
+
     // 全域變數
     let currentImage = null;
     let stickerBlobs = [];
@@ -581,13 +679,11 @@
     const ROWS = 4;
     const COLS = 4;
 
-    // 切割線百分比位置 (比例 0 ~ 1)
-    // 預設為 [0.25, 0.5, 0.75]
     let rowRatios = [0.25, 0.5, 0.75];
     let colRatios = [0.25, 0.5, 0.75];
 
     let isDragging = false;
-    let activeLine = null; // { type: 'row'|'col', index: number }
+    let activeLine = null;
 
     // DOM 元素
     const dropZone = document.getElementById('dropZone');
@@ -631,7 +727,6 @@
             }
         });
 
-        // 全域滑鼠與觸控拖曳事件
         window.addEventListener('mousemove', handlePointerMove);
         window.addEventListener('mouseup', handlePointerUp);
         window.addEventListener('touchmove', handlePointerMove, { passive: false });
@@ -689,7 +784,6 @@
         document.getElementById('step2-indicator').classList.add('active');
         document.getElementById('step3-indicator').classList.add('active');
 
-        // 重置為預設 4x4 等分
         resetCropLines();
     }
 
@@ -701,12 +795,10 @@
         sliceAndRenderStickers();
     }
 
-    // 建立拖曳切割線與標籤 DOM
     function renderCropLines() {
         linesContainer.innerHTML = '';
         labelsContainer.innerHTML = '';
 
-        // 3 條橫線 (Horizontal Lines)
         for (let i = 0; i < 3; i++) {
             const line = document.createElement('div');
             line.className = 'crop-line horizontal';
@@ -719,7 +811,6 @@
             linesContainer.appendChild(line);
         }
 
-        // 3 條直線 (Vertical Lines)
         for (let i = 0; i < 3; i++) {
             const line = document.createElement('div');
             line.className = 'crop-line vertical';
@@ -732,7 +823,6 @@
             linesContainer.appendChild(line);
         }
 
-        // 16 個數字標籤塊
         for (let i = 1; i <= TOTAL_CELLS; i++) {
             const label = document.createElement('div');
             label.className = 'cell-label-overlay';
@@ -741,28 +831,23 @@
         }
     }
 
-    // 更新切割線與標籤在 DOM 上的像素位置
     function updateOverlayPositions() {
         if (!currentImage) return;
 
         const rect = sourceImage.getBoundingClientRect();
-        const wrapperRect = previewWrapper.getBoundingClientRect();
         const width = rect.width;
         const height = rect.height;
 
-        // 更新橫線位置
         const rowLines = linesContainer.querySelectorAll('.crop-line.horizontal');
         rowLines.forEach((line, i) => {
             line.style.top = `${rowRatios[i] * height}px`;
         });
 
-        // 更新直線位置
         const colLines = linesContainer.querySelectorAll('.crop-line.vertical');
         colLines.forEach((line, i) => {
             line.style.left = `${colRatios[i] * width}px`;
         });
 
-        // 計算 16 個格子的四界邊框比例
         const rBounds = [0, ...rowRatios, 1];
         const cBounds = [0, ...colRatios, 1];
 
@@ -787,7 +872,6 @@
         }
     }
 
-    // 拖曳控制邏輯
     function startDrag(e, type, index) {
         e.preventDefault();
         isDragging = true;
@@ -829,12 +913,10 @@
         if (isDragging) {
             isDragging = false;
             document.querySelectorAll('.crop-line').forEach(l => l.classList.remove('dragging'));
-            // 放開滑鼠時即時重新裁切 16 張貼圖
             sliceAndRenderStickers();
         }
     }
 
-    // 依據當前切割線比例重新裁切 Canvas
     async function sliceAndRenderStickers() {
         if (!currentImage) return;
 
@@ -844,7 +926,6 @@
         const imgW = currentImage.width;
         const imgH = currentImage.height;
 
-        // 計算實際圖片上的像素邊界
         const rPixels = [0, ...rowRatios.map(r => Math.round(r * imgH)), imgH];
         const cPixels = [0, ...colRatios.map(c => Math.round(c * imgW)), imgW];
 
@@ -890,7 +971,6 @@
         }
     }
 
-    // 下載 ZIP
     async function downloadAllZip() {
         if (stickerBlobs.length === 0) {
             showAlert('⚠️ 請先上傳圖片');
