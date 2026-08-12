@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎨 LINE 16 張貼圖自動切割器</title>
+    <title>🎨 LINE 16 張貼圖自動切割器 (可自訂切割線)</title>
+    <!-- Open Graph 社交分享標籤 (適用於 GitHub Pages) -->
+    <meta property="og:title" content="LINE 16 張貼圖自動切割器">
+    <meta property="og:description" content="支援手動微調 4x4 切割線！16 張貼圖自動切割與 ZIP 打包工具，圖片不傳伺服器，100% 隱私安全。">
+    <meta property="og:type" content="website">
+    
     <!-- 引入 JSZip CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
         :root {
-            --primary-color: #00B900; /* LINE 綠色 */
+            --primary-color: #00B900;
             --primary-hover: #009900;
             --accent-pink: #FF85A1;
             --accent-purple: #A29BFE;
@@ -26,6 +31,7 @@
             margin: 0;
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            user-select: none; /* 避免拖曳切割線時選取到文字 */
         }
 
         body {
@@ -127,7 +133,7 @@
             color: #333;
             display: flex;
             align-items: center;
-            gap: 10px;
+            justify-content: space-between;
             border-bottom: 2px dashed #eee;
             padding-bottom: 10px;
         }
@@ -198,6 +204,19 @@
             background: #0984E3;
         }
 
+        .btn-outline {
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid #ccc;
+            box-shadow: none;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+        }
+        .btn-outline:hover {
+            background: #eee;
+            transform: none;
+        }
+
         .btn-danger {
             background: #FF7675;
             box-shadow: 0 4px 12px rgba(255,118,117,0.25);
@@ -244,11 +263,11 @@
             color: var(--text-main);
         }
 
-        /* Grid Preview Layout */
+        /* Grid Interactive Preview Layout */
         .preview-container {
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 15px;
             align-items: center;
         }
 
@@ -258,38 +277,81 @@
             display: inline-block;
             border-radius: 12px;
             overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            background: #fff;
         }
 
         .source-image {
             display: block;
             max-width: 100%;
             height: auto;
-        }
-
-        .grid-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            grid-template-rows: repeat(4, 1fr);
             pointer-events: none;
         }
 
-        .grid-cell-overlay {
-            border: 1px dashed rgba(255, 255, 255, 0.8);
-            background: rgba(0, 0, 0, 0.1);
+        /* 可動切割線樣式 */
+        .crop-line {
+            position: absolute;
+            background-color: #FF2E93;
+            z-index: 10;
+            transition: background-color 0.2s;
+        }
+
+        .crop-line.horizontal {
+            height: 2px;
+            left: 0;
+            width: 100%;
+            cursor: ns-resize;
+        }
+
+        .crop-line.vertical {
+            width: 2px;
+            top: 0;
+            height: 100%;
+            cursor: ew-resize;
+        }
+
+        /* 擴大觸控與滑鼠感應區域 */
+        .crop-line::after {
+            content: '';
+            position: absolute;
+        }
+
+        .crop-line.horizontal::after {
+            top: -6px;
+            bottom: -6px;
+            left: 0;
+            right: 0;
+        }
+
+        .crop-line.vertical::after {
+            left: -6px;
+            right: -6px;
+            top: 0;
+            bottom: 0;
+        }
+
+        .crop-line:hover, .crop-line.dragging {
+            background-color: #00E676;
+            height: 3px;
+            z-index: 20;
+        }
+        .crop-line.vertical:hover, .crop-line.vertical.dragging {
+            width: 3px;
+        }
+
+        /* 編號標籤 */
+        .cell-label-overlay {
+            position: absolute;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            pointer-events: none;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
-            font-weight: bold;
-            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
-            font-size: 0.9rem;
-            transition: background 0.2s ease;
+            border: 1px dashed rgba(255,255,255,0.3);
+            background: rgba(0,0,0,0.05);
         }
 
         /* 16 Output Cards Grid */
@@ -400,11 +462,6 @@
             color: #D8000C;
             border: 1px solid #D8000C;
         }
-        .alert-success {
-            background: #DFF2BF;
-            color: #4F8A10;
-            border: 1px solid #4F8A10;
-        }
 
         /* Responsive Breakpoints */
         @media (max-width: 768px) {
@@ -427,15 +484,13 @@
     <header>
         <h1>🎨 LINE 16 張貼圖自動切割器</h1>
         <p>一張圖片 ➔ 16 張貼圖 ➔ 一鍵下載 ZIP</p>
-        <div class="privacy-badge">
-            🔒 100% 隱私安全：圖片僅在您的瀏覽器本機切割，不會上傳到伺服器
-        </div>
+        
     </header>
 
     <!-- 流程指示列 -->
     <div class="step-bar">
         <div class="step-item active" id="step1-indicator">STEP 1 📁 上傳貼圖總圖</div>
-        <div class="step-item" id="step2-indicator">STEP 2 ✂️ 自動切割 4×4</div>
+        <div class="step-item" id="step2-indicator">STEP 2 ✂️ 微調 4×4 切割線</div>
         <div class="step-item" id="step3-indicator">STEP 3 📦 下載 16 張 ZIP</div>
     </div>
 
@@ -464,16 +519,12 @@
                     <span id="infoDimensions">-</span>
                 </div>
                 <div class="info-item">
-                    <label>單張預估尺寸</label>
+                    <label>預設單張尺寸</label>
                     <span id="infoCellDimensions">-</span>
                 </div>
                 <div class="info-item">
                     <label>檔案大小</label>
                     <span id="infoFileSize">-</span>
-                </div>
-                <div class="info-item">
-                    <label>切割模式</label>
-                    <span>4 × 4 等分 (16張)</span>
                 </div>
             </div>
             <div class="controls-row">
@@ -482,13 +533,18 @@
         </div>
     </div>
 
-    <!-- 步驟二：切割與預覽區塊 -->
+    <!-- 步驟二：切割與微調預覽區塊 -->
     <div class="card" id="previewSection" style="display: none;">
-        <div class="card-title">② 4×4 切割預覽</div>
+        <div class="card-title">
+            <span>② 4×4 切割微調預覽 (可滑鼠拖曳粉紅線)</span>
+            <button class="btn btn-outline" onclick="resetCropLines()">🎯 重置切割線 (平均等分)</button>
+        </div>
         <div class="preview-container">
             <div class="grid-overlay-wrapper" id="previewWrapper">
                 <img id="sourceImage" class="source-image" alt="貼圖總圖">
-                <div class="grid-overlay" id="gridOverlay"></div>
+                <!-- 切割線與號碼標籤容器 -->
+                <div id="linesContainer"></div>
+                <div id="labelsContainer"></div>
             </div>
         </div>
     </div>
@@ -511,16 +567,6 @@
         <div class="sticker-grid" id="stickerGrid"></div>
     </div>
 
-    <!-- 操作說明卡片 -->
-    <div class="card" style="background: rgba(255, 255, 255, 0.7);">
-        <div class="card-title" style="font-size: 1rem; border: none; margin: 0; padding: 0;">💡 使用小撇步</div>
-        <ul style="padding-left: 20px; font-size: 0.85rem; color: var(--text-sub); margin-top: 8px; line-height: 1.6;">
-            <li>為確保最佳結果，請上傳 **正方形** (如 1200x1200px、1480x1480px) 且包含 4×4 排列完整貼圖的圖片。</li>
-            <li>即使圖片寬高無法被 4 整除，程式會自動精準分配邊界像素，不會遺失任何圖像資訊。</li>
-            <li>PNG 圖片的透明度 (Alpha 通道) 會完整保留於切割後的單張貼圖中。</li>
-        </ul>
-    </div>
-
     <!-- Footer -->
     <footer>
         LINE 16 張貼圖自動切割工具 &copy; 本機端 Canvas/JSZip 技術驅動，免上傳、安全快速。
@@ -530,38 +576,44 @@
 <script>
     // 全域變數
     let currentImage = null;
-    let stickerBlobs = []; // 儲存 16 張貼圖 Blob
+    let stickerBlobs = [];
     const TOTAL_CELLS = 16;
     const ROWS = 4;
     const COLS = 4;
+
+    // 切割線百分比位置 (比例 0 ~ 1)
+    // 預設為 [0.25, 0.5, 0.75]
+    let rowRatios = [0.25, 0.5, 0.75];
+    let colRatios = [0.25, 0.5, 0.75];
+
+    let isDragging = false;
+    let activeLine = null; // { type: 'row'|'col', index: number }
 
     // DOM 元素
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
     const alertBox = document.getElementById('alertBox');
-    const uploadSection = document.getElementById('uploadSection');
     const previewSection = document.getElementById('previewSection');
     const resultSection = document.getElementById('resultSection');
     const imageInfoBox = document.getElementById('imageInfoBox');
     const sourceImage = document.getElementById('sourceImage');
-    const gridOverlay = document.getElementById('gridOverlay');
+    const previewWrapper = document.getElementById('previewWrapper');
+    const linesContainer = document.getElementById('linesContainer');
+    const labelsContainer = document.getElementById('labelsContainer');
     const stickerGrid = document.getElementById('stickerGrid');
     const progressBox = document.getElementById('progressBox');
     const progressText = document.getElementById('progressText');
     const progressBarFill = document.getElementById('progressBarFill');
 
-    // 初始化事件監聽
     initEvents();
 
     function initEvents() {
-        // 檔案選擇
         fileInput.addEventListener('change', (e) => {
             if (e.target.files && e.target.files[0]) {
                 handleFile(e.target.files[0]);
             }
         });
 
-        // 拖曳上傳
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
             dropZone.classList.add('dragover');
@@ -578,18 +630,21 @@
                 handleFile(e.dataTransfer.files[0]);
             }
         });
+
+        // 全域滑鼠與觸控拖曳事件
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+        window.addEventListener('resize', updateOverlayPositions);
     }
 
-    // 顯示錯誤警示
     function showAlert(msg) {
         alertBox.textContent = msg;
         alertBox.style.display = 'block';
-        setTimeout(() => {
-            alertBox.style.display = 'none';
-        }, 5000);
+        setTimeout(() => alertBox.style.display = 'none', 5000);
     }
 
-    // 格式化檔案大小
     function formatBytes(bytes) {
         if (bytes === 0) return '0 Bytes';
         const k = 1024;
@@ -598,11 +653,8 @@
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
-    // 處理上傳檔案
     function handleFile(file) {
         alertBox.style.display = 'none';
-
-        // 驗證格式
         const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
         if (!validTypes.includes(file.type)) {
             showAlert('⚠️ 請上傳 PNG、JPG、JPEG 或 WEBP 格式的圖片');
@@ -616,84 +668,202 @@
                 currentImage = img;
                 processImage(file, img);
             };
-            img.onerror = () => {
-                showAlert('❌ 圖片讀取失敗，請重新上傳');
-            };
+            img.onerror = () => showAlert('❌ 圖片讀取失敗，請重新上傳');
             img.src = e.target.result;
         };
         reader.readAsDataURL(file);
     }
 
-    // 主處理流程
-    async function processImage(file, img) {
-        const imageWidth = img.width;
-        const imageHeight = img.height;
-
-        // 計算每格寬高 (整數基礎)
-        const cellWidth = Math.floor(imageWidth / COLS);
-        const cellHeight = Math.floor(imageHeight / ROWS);
-
-        // 更新資訊面板
+    function processImage(file, img) {
         document.getElementById('infoFileName').textContent = file.name;
-        document.getElementById('infoDimensions').textContent = `${imageWidth} × ${imageHeight} px`;
-        document.getElementById('infoCellDimensions').textContent = `約 ${cellWidth} × ${cellHeight} px`;
+        document.getElementById('infoDimensions').textContent = `${img.width} × ${img.height} px`;
+        document.getElementById('infoCellDimensions').textContent = `約 ${Math.round(img.width/4)} × ${Math.round(img.height/4)} px`;
         document.getElementById('infoFileSize').textContent = formatBytes(file.size);
         imageInfoBox.style.display = 'block';
 
-        // 設置預覽原圖
         sourceImage.src = img.src;
 
-        // 建立 Overlay 格子視覺效果
-        gridOverlay.innerHTML = '';
-        for (let i = 1; i <= TOTAL_CELLS; i++) {
-            const numStr = String(i).padStart(2, '0');
-            const cell = document.createElement('div');
-            cell.className = 'grid-cell-overlay';
-            cell.textContent = `第 ${numStr} 張`;
-            gridOverlay.appendChild(cell);
-        }
-
-        // 顯示介面區塊
         previewSection.style.display = 'block';
         resultSection.style.display = 'block';
 
-        // 更新 Step Indicator
         document.getElementById('step2-indicator').classList.add('active');
         document.getElementById('step3-indicator').classList.add('active');
 
-        // 進行 4x4 精準切割
-        await sliceImage(img, imageWidth, imageHeight, cellWidth, cellHeight);
+        // 重置為預設 4x4 等分
+        resetCropLines();
     }
 
-    // 核心邏輯：Canvas 切割
-    async function sliceImage(img, imageWidth, imageHeight, cellWidth, cellHeight) {
+    function resetCropLines() {
+        rowRatios = [0.25, 0.5, 0.75];
+        colRatios = [0.25, 0.5, 0.75];
+        renderCropLines();
+        updateOverlayPositions();
+        sliceAndRenderStickers();
+    }
+
+    // 建立拖曳切割線與標籤 DOM
+    function renderCropLines() {
+        linesContainer.innerHTML = '';
+        labelsContainer.innerHTML = '';
+
+        // 3 條橫線 (Horizontal Lines)
+        for (let i = 0; i < 3; i++) {
+            const line = document.createElement('div');
+            line.className = 'crop-line horizontal';
+            line.dataset.type = 'row';
+            line.dataset.index = i;
+
+            line.addEventListener('mousedown', (e) => startDrag(e, 'row', i));
+            line.addEventListener('touchstart', (e) => startDrag(e, 'row', i), { passive: false });
+
+            linesContainer.appendChild(line);
+        }
+
+        // 3 條直線 (Vertical Lines)
+        for (let i = 0; i < 3; i++) {
+            const line = document.createElement('div');
+            line.className = 'crop-line vertical';
+            line.dataset.type = 'col';
+            line.dataset.index = i;
+
+            line.addEventListener('mousedown', (e) => startDrag(e, 'col', i));
+            line.addEventListener('touchstart', (e) => startDrag(e, 'col', i), { passive: false });
+
+            linesContainer.appendChild(line);
+        }
+
+        // 16 個數字標籤塊
+        for (let i = 1; i <= TOTAL_CELLS; i++) {
+            const label = document.createElement('div');
+            label.className = 'cell-label-overlay';
+            label.textContent = `第 ${String(i).padStart(2, '0')} 張`;
+            labelsContainer.appendChild(label);
+        }
+    }
+
+    // 更新切割線與標籤在 DOM 上的像素位置
+    function updateOverlayPositions() {
+        if (!currentImage) return;
+
+        const rect = sourceImage.getBoundingClientRect();
+        const wrapperRect = previewWrapper.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        // 更新橫線位置
+        const rowLines = linesContainer.querySelectorAll('.crop-line.horizontal');
+        rowLines.forEach((line, i) => {
+            line.style.top = `${rowRatios[i] * height}px`;
+        });
+
+        // 更新直線位置
+        const colLines = linesContainer.querySelectorAll('.crop-line.vertical');
+        colLines.forEach((line, i) => {
+            line.style.left = `${colRatios[i] * width}px`;
+        });
+
+        // 計算 16 個格子的四界邊框比例
+        const rBounds = [0, ...rowRatios, 1];
+        const cBounds = [0, ...colRatios, 1];
+
+        const labels = labelsContainer.querySelectorAll('.cell-label-overlay');
+        let idx = 0;
+
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const label = labels[idx];
+                const top = rBounds[r] * height;
+                const bottom = rBounds[r+1] * height;
+                const left = cBounds[c] * width;
+                const right = cBounds[c+1] * width;
+
+                label.style.top = `${top}px`;
+                label.style.left = `${left}px`;
+                label.style.width = `${right - left}px`;
+                label.style.height = `${bottom - top}px`;
+
+                idx++;
+            }
+        }
+    }
+
+    // 拖曳控制邏輯
+    function startDrag(e, type, index) {
+        e.preventDefault();
+        isDragging = true;
+        activeLine = { type, index };
+
+        const targetLine = linesContainer.querySelector(`.crop-line[data-type="${type}"][data-index="${index}"]`);
+        if (targetLine) targetLine.classList.add('dragging');
+    }
+
+    function handlePointerMove(e) {
+        if (!isDragging || !activeLine || !currentImage) return;
+
+        const rect = sourceImage.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        if (activeLine.type === 'row') {
+            let ratio = (clientY - rect.top) / rect.height;
+            const idx = activeLine.index;
+            const minRatio = (idx === 0) ? 0.05 : rowRatios[idx - 1] + 0.02;
+            const maxRatio = (idx === 2) ? 0.95 : rowRatios[idx + 1] - 0.02;
+
+            ratio = Math.max(minRatio, Math.min(maxRatio, ratio));
+            rowRatios[idx] = ratio;
+        } else {
+            let ratio = (clientX - rect.left) / rect.width;
+            const idx = activeLine.index;
+            const minRatio = (idx === 0) ? 0.05 : colRatios[idx - 1] + 0.02;
+            const maxRatio = (idx === 2) ? 0.95 : colRatios[idx + 1] - 0.02;
+
+            ratio = Math.max(minRatio, Math.min(maxRatio, ratio));
+            colRatios[idx] = ratio;
+        }
+
+        updateOverlayPositions();
+    }
+
+    function handlePointerUp() {
+        if (isDragging) {
+            isDragging = false;
+            document.querySelectorAll('.crop-line').forEach(l => l.classList.remove('dragging'));
+            // 放開滑鼠時即時重新裁切 16 張貼圖
+            sliceAndRenderStickers();
+        }
+    }
+
+    // 依據當前切割線比例重新裁切 Canvas
+    async function sliceAndRenderStickers() {
+        if (!currentImage) return;
+
         stickerGrid.innerHTML = '';
         stickerBlobs = [];
+
+        const imgW = currentImage.width;
+        const imgH = currentImage.height;
+
+        // 計算實際圖片上的像素邊界
+        const rPixels = [0, ...rowRatios.map(r => Math.round(r * imgH)), imgH];
+        const cPixels = [0, ...colRatios.map(c => Math.round(c * imgW)), imgW];
 
         let count = 1;
 
         for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
-                // 計算座標 (與 Python 邏輯完全一致)
-                const left = c * cellWidth;
-                const top = r * cellHeight;
+                const left = cPixels[c];
+                const top = rPixels[r];
+                const actualWidth = cPixels[c+1] - left;
+                const actualHeight = rPixels[r+1] - top;
 
-                // 邊界條件處理：最後一欄/列採用剩餘完整寬高，避免像素遺失
-                const right = (c === COLS - 1) ? imageWidth : (c + 1) * cellWidth;
-                const bottom = (r === ROWS - 1) ? imageHeight : (r + 1) * cellHeight;
-
-                const actualWidth = right - left;
-                const actualHeight = bottom - top;
-
-                // 建立獨立 Canvas 裁切
                 const canvas = document.createElement('canvas');
                 canvas.width = actualWidth;
                 canvas.height = actualHeight;
                 const ctx = canvas.getContext('2d');
 
-                // 繪製對應區域到 Canvas
                 ctx.drawImage(
-                    img,
+                    currentImage,
                     left, top, actualWidth, actualHeight,
                     0, 0, actualWidth, actualHeight
                 );
@@ -701,13 +871,11 @@
                 const numStr = String(count).padStart(2, '0');
                 const fileName = `LINE貼圖_${numStr}.png`;
 
-                // 轉為 Blob 並渲染至 DOM
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
                 stickerBlobs.push({ name: fileName, blob: blob });
 
                 const objectUrl = URL.createObjectURL(blob);
 
-                // 建立卡片 UI
                 const card = document.createElement('div');
                 card.className = 'sticker-card';
                 card.innerHTML = `
@@ -722,7 +890,7 @@
         }
     }
 
-    // 一鍵打包下載 ZIP
+    // 下載 ZIP
     async function downloadAllZip() {
         if (stickerBlobs.length === 0) {
             showAlert('⚠️ 請先上傳圖片');
@@ -735,21 +903,17 @@
             progressText.textContent = '正在製作 ZIP... (0%)';
 
             const zip = new JSZip();
-
-            // 加入所有 PNG Blob 到 ZIP
             stickerBlobs.forEach(item => {
                 zip.file(item.name, item.blob);
             });
 
-            // 產生 ZIP 檔並監聽進度
             const content = await zip.generateAsync({ type: 'blob' }, (metadata) => {
                 const percent = Math.floor(metadata.percent);
                 progressBarFill.style.width = percent + '%';
                 progressText.textContent = `正在製作 ZIP... (${percent}%)`;
             });
 
-            // 下載 ZIP 檔案
-            const zipFileName = 'LINE貼圖_16張_四等分.zip';
+            const zipFileName = 'LINE貼圖_16張_微調切割.zip';
             const downloadUrl = URL.createObjectURL(content);
             const a = document.createElement('a');
             a.href = downloadUrl;
@@ -770,7 +934,6 @@
         }
     }
 
-    // 重設應用程式
     function resetApp() {
         currentImage = null;
         stickerBlobs = [];
