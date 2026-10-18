@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎨 LINE 16 張貼圖自動切割器 (可自訂切割線)</title>
-    
+    <title>🎨 LINE 16 張貼圖自動切割器 (自動偵測外框 + 去背)</title>
+
     <!-- Open Graph 社交分享標籤 -->
     <meta property="og:title" content="LINE 16 張貼圖自動切割器">
-    <meta property="og:description" content="支援手動微調 4x4 切割線！16 張貼圖自動切割與 ZIP 打包工具，圖片不傳伺服器，100% 隱私安全。">
+    <meta property="og:description" content="自動偵測每張貼圖的外框、支援去背與滴管取色、可手動微調！16 張貼圖自動切割與 ZIP 打包工具，圖片不傳伺服器，100% 隱私安全。">
     <meta property="og:type" content="website">
-    
+
     <!-- 引入 JSZip CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    
+
     <style>
         :root {
             --primary-color: #00B900;
@@ -34,7 +34,9 @@
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             user-select: none;
+            -webkit-tap-highlight-color: transparent;
         }
+        input { user-select: text; }
 
         body {
             background: var(--bg-gradient);
@@ -47,488 +49,130 @@
             align-items: center;
         }
 
-        .container {
-            width: 100%;
-            max-width: 1000px;
-            display: flex;
-            flex-direction: column;
-            gap: 25px;
-        }
+        .container { width: 100%; max-width: 1000px; display: flex; flex-direction: column; gap: 25px; }
 
-        /* Header */
-        header {
-            text-align: center;
-            padding: 20px 0;
-        }
+        header { text-align: center; padding: 20px 0; }
+        header h1 { font-size: 2.2rem; color: #2c3e50; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        header p { font-size: 1.1rem; color: var(--text-sub); font-weight: 500; }
 
-        header h1 {
-            font-size: 2.2rem;
-            color: #2c3e50;
-            margin-bottom: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-        }
+        .step-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: var(--card-bg); padding: 15px; border-radius: var(--border-radius); box-shadow: var(--shadow-soft); text-align: center; }
+        .step-item { padding: 10px; border-radius: 12px; background: #f8f9fa; font-weight: 600; font-size: 0.95rem; color: var(--text-sub); transition: all 0.3s ease; }
+        .step-item.active { background: #E8F5E9; color: var(--primary-color); border: 2px solid var(--primary-color); }
 
-        header p {
-            font-size: 1.1rem;
-            color: var(--text-sub);
-            font-weight: 500;
-        }
-
-        /* Privacy Banner */
-        .privacy-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: #E8F5E9;
-            color: #2E7D32;
-            padding: 8px 16px;
-            border-radius: 50px;
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-top: 10px;
-            border: 1px solid #C8E6C9;
-        }
-
-        /* Step Process Navigation */
-        .step-bar {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: var(--border-radius);
-            box-shadow: var(--shadow-soft);
-            text-align: center;
-        }
-
-        .step-item {
-            padding: 10px;
-            border-radius: 12px;
-            background: #f8f9fa;
-            font-weight: 600;
-            font-size: 0.95rem;
-            color: var(--text-sub);
-            transition: all 0.3s ease;
-        }
-
-        .step-item.active {
-            background: #E8F5E9;
-            color: var(--primary-color);
-            border: 2px solid var(--primary-color);
-        }
-
-        /* Cards Base */
-        .card {
-            background: var(--card-bg);
-            border-radius: var(--border-radius);
-            padding: 25px;
-            box-shadow: var(--shadow-soft);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .card-title {
-            font-size: 1.3rem;
-            margin-bottom: 15px;
-            color: #333;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 2px dashed #eee;
-            padding-bottom: 10px;
-        }
+        .card { background: var(--card-bg); border-radius: var(--border-radius); padding: 25px; box-shadow: var(--shadow-soft); }
+        .card-title { font-size: 1.3rem; margin-bottom: 15px; color: #333; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-bottom: 2px dashed #eee; padding-bottom: 10px; }
 
         /* Upload Area */
-        .drop-zone {
-            border: 3px dashed #B2BEC3;
-            border-radius: 16px;
-            padding: 40px 20px;
-            text-align: center;
-            background: #FAFAFA;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            position: relative;
-        }
+        .drop-zone { border: 3px dashed #B2BEC3; border-radius: 16px; padding: 40px 20px; text-align: center; background: #FAFAFA; cursor: pointer; transition: all 0.3s ease; }
+        .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary-color); background: #E8F5E9; transform: translateY(-2px); }
+        .drop-zone-icon { font-size: 3.5rem; margin-bottom: 10px; }
+        .drop-zone p { font-size: 1.1rem; font-weight: 600; color: #2D3436; margin-bottom: 12px; }
 
-        .drop-zone:hover, .drop-zone.dragover {
-            border-color: var(--primary-color);
-            background: #E8F5E9;
-            transform: translateY(-2px);
-        }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--primary-color); color: white; padding: 12px 24px; border-radius: 50px; font-size: 1rem; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 4px 12px rgba(0,185,0,0.25); text-decoration: none; }
+        .btn:hover { background: var(--primary-hover); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,185,0,0.35); }
+        .btn:active { transform: translateY(0); }
+        .btn-secondary { background: #74B9FF; box-shadow: 0 4px 12px rgba(116,185,255,0.25); }
+        .btn-secondary:hover { background: #0984E3; }
+        .btn-outline { background: transparent; color: var(--text-main); border: 1px solid #ccc; box-shadow: none; padding: 8px 14px; font-size: 0.88rem; }
+        .btn-outline:hover { background: #eee; transform: none; box-shadow: none; }
+        .btn-outline.active { background: #FFEAF3; border-color: #FF2E93; color: #C2185B; }
+        .btn-danger { background: #FF7675; box-shadow: 0 4px 12px rgba(255,118,117,0.25); }
+        .btn-danger:hover { background: #D63031; }
+        .btn-large { font-size: 1.2rem; padding: 16px 36px; width: 100%; }
+        .file-input { display: none; }
 
-        .drop-zone-icon {
-            font-size: 3.5rem;
-            margin-bottom: 10px;
-        }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 15px; background: #F1F2F6; padding: 15px; border-radius: 12px; }
+        .info-item { text-align: center; }
+        .info-item label { display: block; font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; }
+        .info-item span { font-weight: bold; font-size: 1rem; color: var(--text-main); word-break: break-all; }
 
-        .drop-zone p {
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: #2D3436;
-            margin-bottom: 12px;
-        }
+        .controls-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 15px; }
 
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: var(--primary-color);
-            color: white;
-            padding: 12px 24px;
-            border-radius: 50px;
-            font-size: 1rem;
-            font-weight: 600;
-            border: none;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(0,185,0,0.25);
-            text-decoration: none;
-        }
+        /* ===== 去背設定 ===== */
+        .key-panel { background: #F8F9FA; border: 1px solid #eee; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+        .key-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.92rem; font-weight: 600; }
+        .key-row .grow { flex: 1; min-width: 140px; accent-color: var(--primary-color); height: 28px; }
+        .key-row input[type="color"] { width: 44px; height: 38px; border: 1px solid #ccc; border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+        .key-row input[type="text"].hex { width: 92px; height: 38px; border: 1px solid #ccc; border-radius: 8px; padding: 0 8px; font-family: monospace; font-size: 0.95rem; text-transform: uppercase; }
+        .key-row input[type="number"] { width: 70px; height: 38px; border: 1px solid #ccc; border-radius: 8px; text-align: center; font-size: 1rem; font-weight: 700; }
+        .key-hint { font-size: 0.78rem; color: var(--text-sub); font-weight: 500; }
+        .seg { display: inline-flex; border: 1px solid #ccc; border-radius: 10px; overflow: hidden; }
+        .seg button { border: none; background: #fff; padding: 8px 14px; font-size: 0.88rem; font-weight: 600; color: var(--text-sub); cursor: pointer; }
+        .seg button.active { background: var(--primary-color); color: #fff; }
 
-        .btn:hover {
-            background: var(--primary-hover);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(0,185,0,0.35);
-        }
-
-        .btn:active {
-            transform: translateY(0);
-        }
-
-        .btn-secondary {
-            background: #74B9FF;
-            box-shadow: 0 4px 12px rgba(116,185,255,0.25);
-        }
-        .btn-secondary:hover {
-            background: #0984E3;
-        }
-
-        .btn-outline {
-            background: transparent;
-            color: var(--text-main);
-            border: 1px solid #ccc;
-            box-shadow: none;
-            padding: 6px 14px;
-            font-size: 0.85rem;
-        }
-        .btn-outline:hover {
-            background: #eee;
-            transform: none;
-        }
-
-        .btn-danger {
-            background: #FF7675;
-            box-shadow: 0 4px 12px rgba(255,118,117,0.25);
-        }
-        .btn-danger:hover {
-            background: #D63031;
-        }
-
-        .btn-large {
-            font-size: 1.2rem;
-            padding: 16px 36px;
-            width: 100%;
-        }
-
-        .file-input {
-            display: none;
-        }
-
-        /* Image Info Dashboard */
-        .info-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 12px;
-            margin-top: 15px;
-            background: #F1F2F6;
-            padding: 15px;
-            border-radius: 12px;
-        }
-
-        .info-item {
-            text-align: center;
-        }
-
-        .info-item label {
-            display: block;
-            font-size: 0.8rem;
-            color: var(--text-sub);
-            margin-bottom: 4px;
-        }
-
-        .info-item span {
-            font-weight: bold;
-            font-size: 1rem;
-            color: var(--text-main);
-        }
-
-        /* Grid Interactive Preview Layout */
-        .preview-container {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            align-items: center;
-        }
-
-        .grid-overlay-wrapper {
-            position: relative;
-            max-width: 100%;
-            display: inline-block;
-            border-radius: 12px;
-            overflow: hidden;
+        /* ===== 預覽與偵測框 ===== */
+        .preview-wrapper {
+            position: relative; width: 100%; border-radius: 12px; overflow: hidden;
             box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-            background: #fff;
-        }
-
-        .source-image {
-            display: block;
-            max-width: 100%;
-            height: auto;
-            pointer-events: none;
-        }
-
-        /* 可動切割線樣式 */
-        .crop-line {
-            position: absolute;
-            background-color: #FF2E93;
-            z-index: 10;
-            transition: background-color 0.2s;
-        }
-
-        .crop-line.horizontal {
-            height: 2px;
-            left: 0;
-            width: 100%;
-            cursor: ns-resize;
-        }
-
-        .crop-line.vertical {
-            width: 2px;
-            top: 0;
-            height: 100%;
-            cursor: ew-resize;
-        }
-
-        .crop-line::after {
-            content: '';
-            position: absolute;
-        }
-
-        .crop-line.horizontal::after {
-            top: -6px;
-            bottom: -6px;
-            left: 0;
-            right: 0;
-        }
-
-        .crop-line.vertical::after {
-            left: -6px;
-            right: -6px;
-            top: 0;
-            bottom: 0;
-        }
-
-        .crop-line:hover, .crop-line.dragging {
-            background-color: #00E676;
-            height: 3px;
-            z-index: 20;
-        }
-        .crop-line.vertical:hover, .crop-line.vertical.dragging {
-            width: 3px;
-        }
-
-        /* 編號標籤 */
-        .cell-label-overlay {
-            position: absolute;
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 0.85rem;
-            font-weight: bold;
-            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
-            pointer-events: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px dashed rgba(255,255,255,0.3);
-            background: rgba(0,0,0,0.05);
-        }
-
-        /* 16 Output Cards Grid */
-        .sticker-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-            margin-top: 15px;
-        }
-
-        .sticker-card {
-            background: #FFFFFF;
-            border: 1px solid #E0E0E0;
-            border-radius: 12px;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.2s ease;
-        }
-
-        .sticker-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-hover);
-            border-color: var(--accent-purple);
-        }
-
-        .sticker-card img {
-            width: 100%;
-            aspect-ratio: 1;
-            object-fit: contain;
             background-color: #f0f0f0;
-            background-image: linear-gradient(45deg, #e0e0e0 25%, transparent 25%), linear-gradient(-45deg, #e0e0e0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e0e0e0 75%), linear-gradient(-45deg, transparent 75%, #e0e0e0 75%);
-            background-size: 16px 16px;
-            background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
-            border-radius: 8px;
+            background-image: linear-gradient(45deg, #d8d8d8 25%, transparent 25%), linear-gradient(-45deg, #d8d8d8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d8d8d8 75%), linear-gradient(-45deg, transparent 75%, #d8d8d8 75%);
+            background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
         }
+        .preview-wrapper canvas#previewCanvas { display: block; width: 100%; height: auto; }
+        .preview-wrapper.picking { cursor: crosshair; outline: 3px solid #FF2E93; }
+        #boxLayer { position: absolute; inset: 0; pointer-events: none; }
+        .preview-wrapper.picking #boxLayer { display: none; }
+        .det-box { position: absolute; border: 2px solid; box-sizing: border-box; pointer-events: auto; cursor: pointer; }
+        .det-box span { position: absolute; top: 0; left: 0; color: #fff; font-size: 0.7rem; font-weight: 800; padding: 1px 5px; border-bottom-right-radius: 6px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+        .det-box.selected { border-width: 3px; background: rgba(255, 46, 147, 0.14); z-index: 5; }
+        .status-line { margin-top: 10px; text-align: center; font-size: 0.88rem; font-weight: 600; color: #0984E3; min-height: 1.3em; }
 
-        .sticker-card .title {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--text-main);
-            word-break: break-all;
-            text-align: center;
-        }
+        /* ===== 手動微調面板 ===== */
+        .adjust-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+        .adjust-preview { background-color: #f0f0f0; background-image: linear-gradient(45deg, #d8d8d8 25%, transparent 25%), linear-gradient(-45deg, #d8d8d8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d8d8d8 75%), linear-gradient(-45deg, transparent 75%, #d8d8d8 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0px; border-radius: 12px; padding: 10px; min-height: 200px; max-height: 400px; overflow: auto; text-align: center; -webkit-overflow-scrolling: touch; }
+        .adjust-inner { position: relative; display: inline-block; vertical-align: top; line-height: 0; }
+        .adjust-inner canvas { display: block; width: 100%; height: auto; touch-action: pan-x pan-y; cursor: crosshair; image-rendering: auto; }
+        .adjust-inner canvas.box-mode { touch-action: none; }
+        #adjustSel { position: absolute; display: none; border: 2px dashed #FF2E93; background: rgba(255,46,147,.15); pointer-events: none; }
+        .wand-panel { margin-top: 14px; background: #F8F9FA; border: 1px solid #eee; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+        .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .mode-grid button { min-height: 42px; border: 1px solid #ccc; background: #fff; border-radius: 10px; font-size: 0.85rem; font-weight: 700; color: var(--text-sub); cursor: pointer; }
+        .mode-grid button.active { background: #FFEAF3; border-color: #FF2E93; color: #C2185B; }
+        .selector-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+        .selector-row .label { font-weight: 800; font-size: 1.05rem; }
+        .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; flex-wrap: wrap; }
+        .edge-table { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 12px; }
+        .edge-table .edge-name { font-weight: 700; font-size: 0.92rem; }
+        .edge-table button, .move-pad button { min-height: 44px; border: 1px solid #ccc; background: #fff; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer; color: var(--text-main); touch-action: manipulation; }
+        .edge-table button:active, .move-pad button:active { background: #E8F5E9; border-color: var(--primary-color); }
+        .move-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+        .move-pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 44px); gap: 6px; justify-content: center; margin-bottom: 12px; }
+        .move-pad .up { grid-column: 2; grid-row: 1; } .move-pad .left { grid-column: 1; grid-row: 2; } .move-pad .right { grid-column: 3; grid-row: 2; } .move-pad .down { grid-column: 2; grid-row: 3; }
+        .box-size { font-size: 0.8rem; color: var(--text-sub); text-align: center; margin-top: 8px; }
 
-        .sticker-card .btn-sm {
-            padding: 6px 12px;
-            font-size: 0.8rem;
-            width: 100%;
-            border-radius: 6px;
-        }
+        /* ===== 結果卡片 ===== */
+        .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
+        .sticker-card { background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: all 0.2s ease; }
+        .sticker-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); border-color: var(--accent-purple); }
+        .sticker-card.selected { border-color: #FF2E93; box-shadow: 0 0 0 2px rgba(255,46,147,.25); }
+        .sticker-card canvas { width: 100%; aspect-ratio: 1; object-fit: contain; background-color: #f0f0f0; background-image: linear-gradient(45deg, #e0e0e0 25%, transparent 25%), linear-gradient(-45deg, #e0e0e0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e0e0e0 75%), linear-gradient(-45deg, transparent 75%, #e0e0e0 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0px; border-radius: 8px; }
+        .sticker-card .title { font-size: 0.85rem; font-weight: 600; color: var(--text-main); word-break: break-all; text-align: center; }
+        .sticker-card .btn-sm { padding: 8px 10px; font-size: 0.8rem; width: 100%; border-radius: 8px; }
+        .sticker-card .btn-row { display: flex; gap: 6px; width: 100%; }
 
-        /* ZIP Progress Overlay */
-        .progress-box {
-            display: none;
-            margin-top: 15px;
-            background: #EAF2F8;
-            padding: 15px;
-            border-radius: 12px;
-            text-align: center;
-        }
-
-        .progress-bar-bg {
-            width: 100%;
-            height: 12px;
-            background: #D5DBDB;
-            border-radius: 6px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .progress-bar-fill {
-            height: 100%;
-            width: 0%;
-            background: var(--primary-color);
-            transition: width 0.2s ease;
-        }
-
-        .controls-row {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 15px;
-        }
+        .progress-box { display: none; margin-top: 15px; background: #EAF2F8; padding: 15px; border-radius: 12px; text-align: center; }
+        .progress-bar-bg { width: 100%; height: 12px; background: #D5DBDB; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+        .progress-bar-fill { height: 100%; width: 0%; background: var(--primary-color); transition: width 0.2s ease; }
 
         /* LINE 內建瀏覽器跳轉提示全螢幕 Modal */
-        .line-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: rgba(0, 0, 0, 0.88);
-            z-index: 99999;
-            color: white;
-            padding: 20px;
-            box-sizing: border-box;
-            flex-direction: column;
-            align-items: flex-end;
-        }
+        .line-modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.88); z-index: 99999; color: white; padding: 20px; box-sizing: border-box; flex-direction: column; align-items: flex-end; }
+        .line-arrow { font-size: 3rem; margin-right: 15px; animation: bounce 1s infinite alternate; }
+        .line-modal-content { background: #222; border: 2px solid var(--primary-color); border-radius: 16px; padding: 20px; margin-top: 10px; width: 100%; max-width: 350px; text-align: left; }
+        .line-modal-content h3 { color: var(--primary-color); font-size: 1.2rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .line-modal-content ol { padding-left: 20px; line-height: 1.8; font-size: 0.95rem; color: #ddd; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
 
-        .line-arrow {
-            font-size: 3rem;
-            margin-right: 15px;
-            animation: bounce 1s infinite alternate;
-        }
+        footer { text-align: center; padding: 20px; color: var(--text-sub); font-size: 0.85rem; margin-top: auto; }
 
-        .line-modal-content {
-            background: #222;
-            border: 2px solid var(--primary-color);
-            border-radius: 16px;
-            padding: 20px;
-            margin-top: 10px;
-            width: 100%;
-            max-width: 350px;
-            text-align: left;
-        }
-
-        .line-modal-content h3 {
-            color: var(--primary-color);
-            font-size: 1.2rem;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .line-modal-content ol {
-            padding-left: 20px;
-            line-height: 1.8;
-            font-size: 0.95rem;
-            color: #ddd;
-        }
-
-        @keyframes bounce {
-            from { transform: translateY(0); }
-            to { transform: translateY(-10px); }
-        }
-
-        /* Footer */
-        footer {
-            text-align: center;
-            padding: 20px;
-            color: var(--text-sub);
-            font-size: 0.85rem;
-            margin-top: auto;
-        }
-
-        /* Alerts/Status */
-        .alert {
-            padding: 12px 20px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-            font-weight: 600;
-            display: none;
-        }
-        .alert-error {
-            background: #FFD2D2;
-            color: #D8000C;
-            border: 1px solid #D8000C;
-        }
+        .alert { padding: 12px 20px; border-radius: 10px; margin-bottom: 15px; font-weight: 600; display: none; }
+        .alert-error { background: #FFD2D2; color: #D8000C; border: 1px solid #D8000C; }
 
         @media (max-width: 768px) {
-            .sticker-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            .step-bar {
-                grid-template-columns: 1fr;
-            }
-            header h1 {
-                font-size: 1.8rem;
-            }
+            .sticker-grid { grid-template-columns: repeat(2, 1fr); }
+            .step-bar { grid-template-columns: 1fr; }
+            header h1 { font-size: 1.8rem; }
+            .adjust-layout { grid-template-columns: 1fr; }
+            .card { padding: 18px; }
         }
     </style>
 </head>
@@ -548,24 +192,20 @@
 </div>
 
 <div class="container">
-    <!-- Header -->
     <header>
         <h1>🎨 LINE 16 張貼圖自動切割器</h1>
-        <p>一張圖片 ➔ 16 張貼圖 ➔ 一鍵下載 ZIP</p>
-       
+        <p>一張圖片 ➔ 自動框出 16 張貼圖 ➔ 去背 ➔ 一鍵下載 ZIP</p>
     </header>
 
-    <!-- 流程指示列 -->
     <div class="step-bar">
         <div class="step-item active" id="step1-indicator">STEP 1 📁 上傳貼圖總圖</div>
-        <div class="step-item" id="step2-indicator">STEP 2 ✂️ 微調 4×4 切割線</div>
+        <div class="step-item" id="step2-indicator">STEP 2 ✂️ 去背與偵測框微調</div>
         <div class="step-item" id="step3-indicator">STEP 3 📦 下載 16 張 ZIP</div>
     </div>
 
-    <!-- 訊息提示區 -->
     <div id="alertBox" class="alert alert-error"></div>
 
-    <!-- 步驟一：上傳區塊 -->
+    <!-- 步驟一：上傳 -->
     <div class="card" id="uploadSection">
         <div class="card-title">① 上傳 4×4 貼圖總圖</div>
         <div class="drop-zone" id="dropZone">
@@ -578,22 +218,10 @@
 
         <div id="imageInfoBox" style="display: none;">
             <div class="info-grid">
-                <div class="info-item">
-                    <label>檔名</label>
-                    <span id="infoFileName">-</span>
-                </div>
-                <div class="info-item">
-                    <label>原始尺寸</label>
-                    <span id="infoDimensions">-</span>
-                </div>
-                <div class="info-item">
-                    <label>預設單張尺寸</label>
-                    <span id="infoCellDimensions">-</span>
-                </div>
-                <div class="info-item">
-                    <label>檔案大小</label>
-                    <span id="infoFileSize">-</span>
-                </div>
+                <div class="info-item"><label>檔名</label><span id="infoFileName">-</span></div>
+                <div class="info-item"><label>原始尺寸</label><span id="infoDimensions">-</span></div>
+                <div class="info-item"><label>已偵測貼圖數</label><span id="infoCount">-</span></div>
+                <div class="info-item"><label>檔案大小</label><span id="infoFileSize">-</span></div>
             </div>
             <div class="controls-row">
                 <button class="btn btn-danger" onclick="resetApp()">🔄 重新選擇圖片</button>
@@ -601,40 +229,162 @@
         </div>
     </div>
 
-    <!-- 步驟二：切割與微調預覽區塊 -->
+    <!-- 步驟二：去背設定 + 偵測預覽 -->
     <div class="card" id="previewSection" style="display: none;">
         <div class="card-title">
-            <span>② 4×4 切割微調預覽 (可滑鼠拖曳粉紅線)</span>
-            <button class="btn btn-outline" onclick="resetCropLines()">🎯 重置切割線 (平均等分)</button>
+            <span>② 去背設定與自動偵測外框</span>
+            <button class="btn btn-outline" onclick="redetectAll()">🎯 全部重新自動偵測</button>
         </div>
-        <div class="preview-container">
-            <div class="grid-overlay-wrapper" id="previewWrapper">
-                <img id="sourceImage" class="source-image" alt="貼圖總圖">
-                <div id="linesContainer"></div>
-                <div id="labelsContainer"></div>
+
+        <div class="key-panel">
+            <div class="key-row">
+                <span>去背顏色</span>
+                <input type="color" id="keyColor" value="#28ff28">
+                <input type="text" class="hex" id="keyHex" value="#28FF28" maxlength="7">
+                <button class="btn btn-outline" id="eyedropperBtn" onclick="toggleEyedropper()">💧 滴管</button>
+                <button class="btn btn-outline" onclick="autoPickBackground(true)">✨ 自動取背景色</button>
+            </div>
+            <div class="key-row">
+                <span>去背容許值</span>
+                <input type="range" class="grow" id="tolRange" min="5" max="150" value="40">
+                <span id="tolVal" style="width:30px; text-align:right;">40</span>
+            </div>
+            <div class="key-row">
+                <span>強制多去除</span>
+                <input type="number" id="expandPx" min="0" max="20" value="2">
+                <span>像素</span>
+                <span class="key-hint">（比選擇的顏色範圍再往主體內縮 N 像素）</span>
+            </div>
+            <div class="key-row">
+                <span>偵測框留白</span>
+                <input type="number" id="padPx" min="0" max="50" value="4">
+                <span>像素</span>
+                <span class="key-hint">（框選時在貼圖四周多留的邊）</span>
+            </div>
+            <div class="key-row">
+                <span>預覽</span>
+                <div class="seg">
+                    <button id="modeKeyed" class="active" onclick="setPreviewMode('keyed')">去背結果</button>
+                    <button id="modeOrig" onclick="setPreviewMode('orig')">原圖</button>
+                </div>
+                <span class="key-hint">點下方圖片上的框可選取該貼圖</span>
+            </div>
+        </div>
+
+        <div class="preview-wrapper" id="previewWrapper">
+            <canvas id="previewCanvas"></canvas>
+            <div id="boxLayer"></div>
+        </div>
+        <div class="status-line" id="statusLine"></div>
+    </div>
+
+    <!-- 手動微調 -->
+    <div class="card" id="adjustSection" style="display: none;">
+        <div class="card-title"><span>③ 手動微調框選範圍</span></div>
+        <div class="adjust-layout">
+            <div>
+                <div class="adjust-preview" id="adjustPreview">
+                    <div class="adjust-inner" id="adjustInner">
+                        <canvas id="adjustCanvas"></canvas>
+                        <div id="adjustSel"></div>
+                    </div>
+                </div>
+                <div class="box-size" id="boxSizeText">-</div>
+
+                <div class="wand-panel">
+                    <div class="move-title">🪄 個別去背工具（直接在上方圖片上操作）</div>
+                    <div class="mode-grid" id="modeSeg">
+                        <button data-mode="wand" class="active">🪄 點擊去背</button>
+                        <button data-mode="restore">↩ 點擊還原</button>
+                        <button data-mode="boxRemove">▭ 框選去背</button>
+                        <button data-mode="boxRestore">▭ 框選還原</button>
+                    </div>
+                    <div class="key-row">
+                        <span>點選容許值</span>
+                        <input type="range" class="grow" id="wandTol" min="5" max="120" value="30">
+                        <span id="wandTolVal" style="width:28px; text-align:right;">30</span>
+                    </div>
+                    <div class="key-row">
+                        <span>點擊去背外擴</span>
+                        <input type="number" id="wandExpand" min="0" max="20" value="2">
+                        <span>像素</span>
+                    </div>
+                    <div class="key-row">
+                        <span>放大檢視</span>
+                        <button class="btn btn-outline" onclick="zoomAdjust(1/1.5)">－</button>
+                        <span id="adjZoomLabel" style="min-width:48px; text-align:center;">100%</span>
+                        <button class="btn btn-outline" onclick="zoomAdjust(1.5)">＋</button>
+                    </div>
+                    <div class="controls-row" style="justify-content:flex-start; margin-top:0;">
+                        <button class="btn btn-outline" onclick="undoEdit()">↺ 復原上一步</button>
+                        <button class="btn btn-outline" onclick="removeKeyColorInBox()">🧹 移除框內所有底色</button>
+                        <button class="btn btn-outline" onclick="clearStickerEdits()">🗑️ 清除此張修改</button>
+                    </div>
+                    <div class="key-hint" id="adjustHint">點擊圖片上殘留的背景即可去除；「移除框內所有底色」會把這個框內所有與去背顏色相近的地方（包含被主體圍住、沒有連到邊緣的區域）一次去掉。</div>
+                </div>
+            </div>
+            <div>
+                <div class="selector-row">
+                    <button class="btn btn-outline" onclick="selectRelative(-1)">◀ 上一張</button>
+                    <span class="label" id="selLabel">第 01 張</span>
+                    <button class="btn btn-outline" onclick="selectRelative(1)">下一張 ▶</button>
+                </div>
+
+                <div class="step-row">
+                    <span>每次移動</span>
+                    <div class="seg" id="stepSeg">
+                        <button data-step="1">1px</button>
+                        <button data-step="5" class="active">5px</button>
+                        <button data-step="20">20px</button>
+                    </div>
+                    <span class="key-hint">（按住按鈕可連續調整）</span>
+                </div>
+
+                <div class="edge-table">
+                    <div class="edge-name">上邊</div>
+                    <button data-act="edge" data-edge="top" data-dir="1">▲ 外擴</button>
+                    <button data-act="edge" data-edge="top" data-dir="-1">▼ 內縮</button>
+                    <div class="edge-name">下邊</div>
+                    <button data-act="edge" data-edge="bottom" data-dir="1">▼ 外擴</button>
+                    <button data-act="edge" data-edge="bottom" data-dir="-1">▲ 內縮</button>
+                    <div class="edge-name">左邊</div>
+                    <button data-act="edge" data-edge="left" data-dir="1">◀ 外擴</button>
+                    <button data-act="edge" data-edge="left" data-dir="-1">▶ 內縮</button>
+                    <div class="edge-name">右邊</div>
+                    <button data-act="edge" data-edge="right" data-dir="1">▶ 外擴</button>
+                    <button data-act="edge" data-edge="right" data-dir="-1">◀ 內縮</button>
+                </div>
+
+                <div class="move-title">整個框一起移動</div>
+                <div class="move-pad">
+                    <button class="up" data-act="move" data-dx="0" data-dy="-1">▲</button>
+                    <button class="left" data-act="move" data-dx="-1" data-dy="0">◀</button>
+                    <button class="right" data-act="move" data-dx="1" data-dy="0">▶</button>
+                    <button class="down" data-act="move" data-dx="0" data-dy="1">▼</button>
+                </div>
+
+                <div class="controls-row" style="margin-top:0;">
+                    <button class="btn btn-outline" onclick="redetectOne()">🎯 重新偵測此張</button>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- 步驟三：切割結果與下載區塊 -->
+    <!-- 步驟四：結果與下載 -->
     <div class="card" id="resultSection" style="display: none;">
-        <div class="card-title">③ 16 張獨立貼圖結果</div>
-        
+        <div class="card-title">④ 16 張獨立貼圖結果</div>
+
         <div style="margin-bottom: 20px;">
             <button class="btn btn-large" onclick="downloadAllZip()">⚡ 一鍵下載 16 張 ZIP 打包檔</button>
-            
             <div class="progress-box" id="progressBox">
                 <div id="progressText" style="font-weight: bold; color: var(--text-main);">正在製作 ZIP... (0%)</div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" id="progressBarFill"></div>
-                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBarFill"></div></div>
             </div>
         </div>
 
         <div class="sticker-grid" id="stickerGrid"></div>
     </div>
 
-    <!-- Footer -->
     <footer>
         LINE 16 張貼圖自動切割工具 &copy; 本機端 Canvas/JSZip 技術驅動，免上傳、安全快速。
     </footer>
@@ -648,7 +398,7 @@
 
         if (isLine) {
             const currentUrl = window.location.href;
-            
+
             // Android 用戶嘗試透過 intent 協議強跳 Chrome
             if (/Android/i.test(ua)) {
                 const cleanUrl = currentUrl.replace(/^https?:\/\//, '');
@@ -656,7 +406,7 @@
                 setTimeout(() => {
                     document.getElementById('lineModal').style.display = 'flex';
                 }, 1000);
-            } 
+            }
             // iOS/其他 用戶嘗試加上 openExternalBrowser 參數，若無效則顯示 Modal 引導
             else {
                 if (currentUrl.indexOf('openExternalBrowser=1') === -1) {
@@ -668,71 +418,234 @@
             }
         }
     }
-
-    // 頁面初始化執行 LINE 偵測
     checkAndRedirectLineBrowser();
 
-    // 全域變數
-    let currentImage = null;
-    let stickerBlobs = [];
-    const TOTAL_CELLS = 16;
-    const ROWS = 4;
-    const COLS = 4;
+    // =====================================================================
+    // ==== PURE START：純運算函式（不依賴畫面，可單獨測試）
+    // =====================================================================
+    const ROWS = 4, COLS = 4, TOTAL_CELLS = 16;
+    const NOISE = 3;        // 少於這個像素數的行/列視為雜訊
+    const MIN_BOX = 8;      // 偵測框最小邊長
 
-    let rowRatios = [0.25, 0.5, 0.75];
-    let colRatios = [0.25, 0.5, 0.75];
-
-    let isDragging = false;
-    let activeLine = null;
-
-    // DOM 元素
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-    const alertBox = document.getElementById('alertBox');
-    const previewSection = document.getElementById('previewSection');
-    const resultSection = document.getElementById('resultSection');
-    const imageInfoBox = document.getElementById('imageInfoBox');
-    const sourceImage = document.getElementById('sourceImage');
-    const previewWrapper = document.getElementById('previewWrapper');
-    const linesContainer = document.getElementById('linesContainer');
-    const labelsContainer = document.getElementById('labelsContainer');
-    const stickerGrid = document.getElementById('stickerGrid');
-    const progressBox = document.getElementById('progressBox');
-    const progressText = document.getElementById('progressText');
-    const progressBarFill = document.getElementById('progressBarFill');
-
-    initEvents();
-
-    function initEvents() {
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files && e.target.files[0]) {
-                handleFile(e.target.files[0]);
-            }
-        });
-
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropZone.classList.add('dragover');
-        });
-
-        dropZone.addEventListener('dragleave', () => {
-            dropZone.classList.remove('dragover');
-        });
-
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                handleFile(e.dataTransfer.files[0]);
-            }
-        });
-
-        window.addEventListener('mousemove', handlePointerMove);
-        window.addEventListener('mouseup', handlePointerUp);
-        window.addEventListener('touchmove', handlePointerMove, { passive: false });
-        window.addEventListener('touchend', handlePointerUp);
-        window.addEventListener('resize', updateOverlayPositions);
+    function hexToRgb(hex) {
+        const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : { r: 0, g: 255, b: 0 };
     }
+
+    // 形態學膨脹（方形，可分離運算）：把「已去除」區域再往外擴張 n 像素
+    function dilateRemoved(mask, w, h, n) {
+        if (n <= 0) return;
+        const bin = new Uint8Array(w * h);
+        for (let i = 0; i < bin.length; i++) bin[i] = mask[i] >= 128 ? 1 : 0;
+        const tmp = new Uint8Array(w * h);
+        const pre = new Int32Array(Math.max(w, h) + 1);
+
+        for (let y = 0; y < h; y++) {
+            const row = y * w;
+            pre[0] = 0;
+            for (let x = 0; x < w; x++) pre[x + 1] = pre[x] + bin[row + x];
+            for (let x = 0; x < w; x++) {
+                const lo = Math.max(0, x - n), hi = Math.min(w - 1, x + n);
+                tmp[row + x] = (pre[hi + 1] - pre[lo]) > 0 ? 1 : 0;
+            }
+        }
+        for (let x = 0; x < w; x++) {
+            pre[0] = 0;
+            for (let y = 0; y < h; y++) pre[y + 1] = pre[y] + tmp[y * w + x];
+            for (let y = 0; y < h; y++) {
+                const lo = Math.max(0, y - n), hi = Math.min(h - 1, y + n);
+                if ((pre[hi + 1] - pre[lo]) > 0) mask[y * w + x] = 255;
+            }
+        }
+    }
+
+    // 去背：從圖片四周往內做漫水填充，找出與「去背顏色」相近且相連的背景。
+    // 回傳 mask：255 = 完全去除、0 = 完全保留、中間值 = 邊緣半透明
+    function computeKeyMask(data, w, h, color, tol, expandPx) {
+        const total = w * h;
+        const inner = tol * 0.7;
+        const innerSq = inner * inner;
+        const tR = color.r, tG = color.g, tB = color.b;
+        const distSq = (p) => {
+            const i = p * 4;
+            const dr = data[i] - tR, dg = data[i + 1] - tG, db = data[i + 2] - tB;
+            return dr * dr + dg * dg + db * db;
+        };
+
+        const mask = new Uint8Array(total);
+        const visited = new Uint8Array(total);
+        const stack = new Int32Array(total);
+        let sp = 0;
+
+        const seed = (p) => {
+            if (visited[p]) return;
+            visited[p] = 1;
+            if (distSq(p) <= innerSq) { mask[p] = 255; stack[sp++] = p; }
+        };
+        for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+        for (let y = 1; y < h - 1; y++) { seed(y * w); seed(y * w + w - 1); }
+
+        while (sp > 0) {
+            const p = stack[--sp];
+            const x = p % w, y = (p / w) | 0;
+            let q;
+            if (x > 0)     { q = p - 1; if (!visited[q]) { visited[q] = 1; if (distSq(q) <= innerSq) { mask[q] = 255; stack[sp++] = q; } } }
+            if (x < w - 1) { q = p + 1; if (!visited[q]) { visited[q] = 1; if (distSq(q) <= innerSq) { mask[q] = 255; stack[sp++] = q; } } }
+            if (y > 0)     { q = p - w; if (!visited[q]) { visited[q] = 1; if (distSq(q) <= innerSq) { mask[q] = 255; stack[sp++] = q; } } }
+            if (y < h - 1) { q = p + w; if (!visited[q]) { visited[q] = 1; if (distSq(q) <= innerSq) { mask[q] = 255; stack[sp++] = q; } } }
+        }
+
+        // 邊緣柔化：緊貼背景、顏色又介於內外容許值之間的像素，做半透明處理
+        const soft = new Uint8Array(mask);
+        const outerSq = tol * tol;
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const p = y * w + x;
+                if (mask[p] === 255) continue;
+                let near = false;
+                for (let dy = -1; dy <= 1 && !near; dy++) {
+                    const ny = y + dy; if (ny < 0 || ny >= h) continue;
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx; if (nx < 0 || nx >= w) continue;
+                        if (mask[ny * w + nx] === 255) { near = true; break; }
+                    }
+                }
+                if (!near) continue;
+                const d2 = distSq(p);
+                if (d2 <= innerSq) soft[p] = 255;
+                else if (d2 < outerSq) {
+                    const t = (Math.sqrt(d2) - inner) / (tol - inner);
+                    soft[p] = Math.round((1 - t) * 255);
+                }
+            }
+        }
+
+        // 強制再多去除 N 像素
+        dilateRemoved(soft, w, h, expandPx);
+        return soft;
+    }
+
+    // 在 [start, end) 範圍內，把它平均分成 segments 段，並在每個預期分界附近
+    // 找「前景最少的空白帶」當作分界線（取最長空白帶的中央）
+    function findValleys(counts, start, end, segments) {
+        const bounds = [start];
+        const step = (end - start) / segments;
+        for (let i = 1; i < segments; i++) {
+            const expected = Math.round(start + step * i);
+            const half = Math.floor(step * 0.35);
+            const a = Math.max(start + 1, expected - half);
+            const b = Math.min(end - 1, expected + half);
+            if (a > b) { bounds.push(expected); continue; }
+
+            let minVal = Infinity;
+            for (let p = a; p <= b; p++) if (counts[p] < minVal) minVal = counts[p];
+            const thr = minVal + 2;
+
+            let bestStart = -1, bestLen = 0, runStart = -1;
+            for (let p = a; p <= b + 1; p++) {
+                const ok = p <= b && counts[p] <= thr;
+                if (ok && runStart < 0) runStart = p;
+                if (!ok && runStart >= 0) {
+                    const len = p - runStart;
+                    if (len > bestLen) { bestLen = len; bestStart = runStart; }
+                    runStart = -1;
+                }
+            }
+            bounds.push(bestStart < 0 ? expected : Math.round(bestStart + bestLen / 2));
+        }
+        bounds.push(end);
+        return bounds;
+    }
+
+    // 找出有前景像素的連續範圍 [first, last+1)，找不到回傳 null
+    function activeRange(counts, from, to) {
+        let first = -1, last = -1;
+        for (let i = from; i < to; i++) {
+            if (counts[i] >= NOISE) { if (first < 0) first = i; last = i; }
+        }
+        return first < 0 ? null : [first, last + 1];
+    }
+
+    // 自動偵測 16 張貼圖各自的外框。
+    // 流程：全圖列投影找出 4 個橫向區帶 → 每個區帶再用欄投影切 4 格 →
+    //       每格內找前景像素的最小外接矩形，加上留白（不超出該格範圍）。
+    function detectBoxes(mask, w, h, pad) {
+        const rowCount = new Int32Array(h);
+        for (let y = 0; y < h; y++) {
+            let c = 0; const row = y * w;
+            for (let x = 0; x < w; x++) if (mask[row + x] < 128) c++;
+            rowCount[y] = c;
+        }
+        const rRange = activeRange(rowCount, 0, h) || [0, h];
+        const rBounds = findValleys(rowCount, rRange[0], rRange[1], ROWS);
+
+        const boxes = [];
+        for (let r = 0; r < ROWS; r++) {
+            const y0 = rBounds[r], y1 = rBounds[r + 1];
+
+            const colCount = new Int32Array(w);
+            for (let y = y0; y < y1; y++) {
+                const row = y * w;
+                for (let x = 0; x < w; x++) if (mask[row + x] < 128) colCount[x]++;
+            }
+            const cRange = activeRange(colCount, 0, w) || [0, w];
+            const cBounds = findValleys(colCount, cRange[0], cRange[1], COLS);
+
+            for (let c = 0; c < COLS; c++) {
+                const x0 = cBounds[c], x1 = cBounds[c + 1];
+                boxes.push(cellBBox(mask, w, x0, y0, x1, y1, pad));
+            }
+        }
+        return boxes;
+    }
+
+    function cellBBox(mask, w, x0, y0, x1, y1, pad) {
+        const cw = x1 - x0, ch = y1 - y0;
+        if (cw <= 0 || ch <= 0) return { l: x0, t: y0, r: Math.max(x1, x0 + 1), b: Math.max(y1, y0 + 1) };
+        const cc = new Int32Array(cw), rc = new Int32Array(ch);
+        for (let y = y0; y < y1; y++) {
+            const row = y * w;
+            for (let x = x0; x < x1; x++) {
+                if (mask[row + x] < 128) { cc[x - x0]++; rc[y - y0]++; }
+            }
+        }
+        const xr = activeRange(cc, 0, cw), yr = activeRange(rc, 0, ch);
+        if (!xr || !yr) return { l: x0, t: y0, r: x1, b: y1 };   // 這格沒有內容：先用整格
+        return {
+            l: Math.max(x0, x0 + xr[0] - pad),
+            t: Math.max(y0, y0 + yr[0] - pad),
+            r: Math.min(x1, x0 + xr[1] + pad),
+            b: Math.min(y1, y0 + yr[1] + pad)
+        };
+    }
+    // ==== PURE END ====
+
+    // =====================================================================
+    // 畫面與互動
+    // =====================================================================
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), alertBox = $('alertBox');
+    const previewCanvas = $('previewCanvas'), previewWrapper = $('previewWrapper'), boxLayer = $('boxLayer');
+    const stickerGrid = $('stickerGrid'), statusLine = $('statusLine');
+
+    let imgW = 0, imgH = 0, fileBase = 'LINE貼圖';
+    let origCanvas = null, origData = null, keyedCanvas = null;
+    let currentMask = null;
+    let boxes = [];            // { l, t, r, b, manual }
+    let autoBoxes = [];        // 最近一次自動偵測的結果
+    let selected = 0;
+    let previewMode = 'keyed';
+    let modeBeforePick = null;
+    let pickMode = false;
+    let stepSize = 5;
+    let recomputeTimer = null;
+    let cardCanvases = [];
+    let baseMask = null;                         // 自動去背的結果
+    let ovr = null;                              // 個別修改：0 = 無、1 = 強制去除、2 = 強制保留
+    let lastKeyColor = { r: 0, g: 255, b: 0 };
+    let undoStack = [];
+    let adjustMode = 'wand';
+    let adjZoom = 1;
 
     function showAlert(msg) {
         alertBox.textContent = msg;
@@ -742,271 +655,633 @@
 
     function formatBytes(bytes) {
         if (bytes === 0) return '0 Bytes';
-        const k = 1024;
-        const sizes = ['Bytes', 'KB', 'MB'];
+        const k = 1024, sizes = ['Bytes', 'KB', 'MB'];
         const i = Math.floor(Math.log(bytes) / Math.log(k));
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    // ---------- 上傳 ----------
+    function initEvents() {
+        fileInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]); });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault(); dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+        });
+
+        // 去背設定
+        $('keyColor').addEventListener('input', () => { $('keyHex').value = $('keyColor').value.toUpperCase(); scheduleRecompute(); });
+        $('keyHex').addEventListener('input', () => {
+            let v = $('keyHex').value.trim();
+            if (v && v[0] !== '#') v = '#' + v;
+            if (/^#[0-9a-f]{6}$/i.test(v)) { $('keyColor').value = v.toLowerCase(); scheduleRecompute(); }
+        });
+        $('tolRange').addEventListener('input', () => { $('tolVal').textContent = $('tolRange').value; scheduleRecompute(); });
+        $('expandPx').addEventListener('input', scheduleRecompute);
+        $('padPx').addEventListener('input', () => scheduleRecompute(true));
+
+        // 滴管：點擊預覽圖取色
+        previewCanvas.addEventListener('click', onPreviewClick);
+
+        // 每次移動的像素
+        $('stepSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+            stepSize = parseInt(b.dataset.step);
+            $('stepSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+        }));
+
+        // 個別去背工具
+        $('modeSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setAdjustMode(b.dataset.mode)));
+        $('wandTol').addEventListener('input', () => { $('wandTolVal').textContent = $('wandTol').value; });
+        initAdjustCanvas();
+
+        // 微調按鈕（支援按住連續調整）
+        document.querySelectorAll('#adjustSection [data-act]').forEach(bindHold);
+    }
+
+    function bindHold(btn) {
+        let delayTimer = null, repeatTimer = null;
+        const fire = () => {
+            if (btn.dataset.act === 'edge') adjustEdge(btn.dataset.edge, parseInt(btn.dataset.dir) * stepSize);
+            else moveBox(parseInt(btn.dataset.dx) * stepSize, parseInt(btn.dataset.dy) * stepSize);
+        };
+        const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
+        btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            fire();
+            delayTimer = setTimeout(() => { repeatTimer = setInterval(fire, 70); }, 350);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     function handleFile(file) {
         alertBox.style.display = 'none';
         const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-        if (!validTypes.includes(file.type)) {
-            showAlert('⚠️ 請上傳 PNG、JPG、JPEG 或 WEBP 格式的圖片');
-            return;
-        }
+        if (!validTypes.includes(file.type)) { showAlert('⚠️ 請上傳 PNG、JPG、JPEG 或 WEBP 格式的圖片'); return; }
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                currentImage = img;
-                processImage(file, img);
-            };
-            img.onerror = () => showAlert('❌ 圖片讀取失敗，請重新上傳');
-            img.src = e.target.result;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            loadImage(file, img);
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => { URL.revokeObjectURL(url); showAlert('❌ 圖片讀取失敗，請重新上傳'); };
+        img.src = url;
     }
 
-    function processImage(file, img) {
-        document.getElementById('infoFileName').textContent = file.name;
-        document.getElementById('infoDimensions').textContent = `${img.width} × ${img.height} px`;
-        document.getElementById('infoCellDimensions').textContent = `約 ${Math.round(img.width/4)} × ${Math.round(img.height/4)} px`;
-        document.getElementById('infoFileSize').textContent = formatBytes(file.size);
-        imageInfoBox.style.display = 'block';
+    function loadImage(file, img) {
+        imgW = img.naturalWidth; imgH = img.naturalHeight;
+        fileBase = file.name.replace(/\.[^.]+$/, '') || 'LINE貼圖';
 
-        sourceImage.src = img.src;
+        origCanvas = document.createElement('canvas');
+        origCanvas.width = imgW; origCanvas.height = imgH;
+        const octx = origCanvas.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(img, 0, 0);
+        origData = octx.getImageData(0, 0, imgW, imgH);
 
-        previewSection.style.display = 'block';
-        resultSection.style.display = 'block';
+        keyedCanvas = document.createElement('canvas');
+        keyedCanvas.width = imgW; keyedCanvas.height = imgH;
+        previewCanvas.width = imgW; previewCanvas.height = imgH;
 
-        document.getElementById('step2-indicator').classList.add('active');
-        document.getElementById('step3-indicator').classList.add('active');
+        $('infoFileName').textContent = file.name;
+        $('infoDimensions').textContent = `${imgW} × ${imgH} px`;
+        $('infoFileSize').textContent = formatBytes(file.size);
+        $('imageInfoBox').style.display = 'block';
 
-        resetCropLines();
+        ['previewSection', 'adjustSection', 'resultSection'].forEach(id => $(id).style.display = 'block');
+        $('step2-indicator').classList.add('active');
+        $('step3-indicator').classList.add('active');
+
+        boxes = []; selected = 0;
+        ovr = new Uint8Array(imgW * imgH); undoStack = []; adjZoom = 1;
+        buildCards();
+        autoPickBackground(false);
+        setPreviewMode('keyed', true);
+        recompute(true);
     }
 
-    function resetCropLines() {
-        rowRatios = [0.25, 0.5, 0.75];
-        colRatios = [0.25, 0.5, 0.75];
-        renderCropLines();
-        updateOverlayPositions();
-        sliceAndRenderStickers();
-    }
-
-    function renderCropLines() {
-        linesContainer.innerHTML = '';
-        labelsContainer.innerHTML = '';
-
-        for (let i = 0; i < 3; i++) {
-            const line = document.createElement('div');
-            line.className = 'crop-line horizontal';
-            line.dataset.type = 'row';
-            line.dataset.index = i;
-
-            line.addEventListener('mousedown', (e) => startDrag(e, 'row', i));
-            line.addEventListener('touchstart', (e) => startDrag(e, 'row', i), { passive: false });
-
-            linesContainer.appendChild(line);
-        }
-
-        for (let i = 0; i < 3; i++) {
-            const line = document.createElement('div');
-            line.className = 'crop-line vertical';
-            line.dataset.type = 'col';
-            line.dataset.index = i;
-
-            line.addEventListener('mousedown', (e) => startDrag(e, 'col', i));
-            line.addEventListener('touchstart', (e) => startDrag(e, 'col', i), { passive: false });
-
-            linesContainer.appendChild(line);
-        }
-
-        for (let i = 1; i <= TOTAL_CELLS; i++) {
-            const label = document.createElement('div');
-            label.className = 'cell-label-overlay';
-            label.textContent = `第 ${String(i).padStart(2, '0')} 張`;
-            labelsContainer.appendChild(label);
-        }
-    }
-
-    function updateOverlayPositions() {
-        if (!currentImage) return;
-
-        const rect = sourceImage.getBoundingClientRect();
-        const width = rect.width;
-        const height = rect.height;
-
-        const rowLines = linesContainer.querySelectorAll('.crop-line.horizontal');
-        rowLines.forEach((line, i) => {
-            line.style.top = `${rowRatios[i] * height}px`;
-        });
-
-        const colLines = linesContainer.querySelectorAll('.crop-line.vertical');
-        colLines.forEach((line, i) => {
-            line.style.left = `${colRatios[i] * width}px`;
-        });
-
-        const rBounds = [0, ...rowRatios, 1];
-        const cBounds = [0, ...colRatios, 1];
-
-        const labels = labelsContainer.querySelectorAll('.cell-label-overlay');
-        let idx = 0;
-
-        for (let r = 0; r < ROWS; r++) {
-            for (let c = 0; c < COLS; c++) {
-                const label = labels[idx];
-                const top = rBounds[r] * height;
-                const bottom = rBounds[r+1] * height;
-                const left = cBounds[c] * width;
-                const right = cBounds[c+1] * width;
-
-                label.style.top = `${top}px`;
-                label.style.left = `${left}px`;
-                label.style.width = `${right - left}px`;
-                label.style.height = `${bottom - top}px`;
-
-                idx++;
+    // ---------- 取背景色 ----------
+    function avgColorAt(cx, cy, r) {
+        const d = origData.data;
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let y = Math.max(0, cy - r); y <= Math.min(imgH - 1, cy + r); y++) {
+            for (let x = Math.max(0, cx - r); x <= Math.min(imgW - 1, cx + r); x++) {
+                const i = (y * imgW + x) * 4;
+                sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++;
             }
         }
+        return { r: Math.round(sr / n), g: Math.round(sg / n), b: Math.round(sb / n) };
     }
 
-    function startDrag(e, type, index) {
-        e.preventDefault();
-        isDragging = true;
-        activeLine = { type, index };
-
-        const targetLine = linesContainer.querySelector(`.crop-line[data-type="${type}"][data-index="${index}"]`);
-        if (targetLine) targetLine.classList.add('dragging');
+    function setKeyColor(c) {
+        const hex = '#' + [c.r, c.g, c.b].map(v => v.toString(16).padStart(2, '0')).join('');
+        $('keyColor').value = hex;
+        $('keyHex').value = hex.toUpperCase();
     }
 
-    function handlePointerMove(e) {
-        if (!isDragging || !activeLine || !currentImage) return;
+    // 取四個角落的顏色，挑最一致的那個當背景色
+    function autoPickBackground(rerun) {
+        if (!origData) return;
+        const pts = [[0, 0], [imgW - 1, 0], [0, imgH - 1], [imgW - 1, imgH - 1]];
+        const cols = pts.map(([x, y]) => avgColorAt(x, y, 3));
+        const dist = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+        let best = cols[0], bestScore = -1;
+        cols.forEach(c => {
+            const score = cols.filter(o => dist(c, o) < 40).length;
+            if (score > bestScore) { bestScore = score; best = c; }
+        });
+        setKeyColor(best);
+        if (rerun) scheduleRecompute();
+    }
 
-        const rect = sourceImage.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-        if (activeLine.type === 'row') {
-            let ratio = (clientY - rect.top) / rect.height;
-            const idx = activeLine.index;
-            const minRatio = (idx === 0) ? 0.05 : rowRatios[idx - 1] + 0.02;
-            const maxRatio = (idx === 2) ? 0.95 : rowRatios[idx + 1] - 0.02;
-
-            ratio = Math.max(minRatio, Math.min(maxRatio, ratio));
-            rowRatios[idx] = ratio;
+    // ---------- 滴管 ----------
+    function toggleEyedropper() {
+        if (!origData) return;
+        pickMode = !pickMode;
+        $('eyedropperBtn').classList.toggle('active', pickMode);
+        previewWrapper.classList.toggle('picking', pickMode);
+        if (pickMode) {
+            modeBeforePick = previewMode;
+            setPreviewMode('orig', true);
+            statusLine.textContent = '💧 滴管已開啟：請點一下圖片中要去除的背景顏色';
         } else {
-            let ratio = (clientX - rect.left) / rect.width;
-            const idx = activeLine.index;
-            const minRatio = (idx === 0) ? 0.05 : colRatios[idx - 1] + 0.02;
-            const maxRatio = (idx === 2) ? 0.95 : colRatios[idx + 1] - 0.02;
-
-            ratio = Math.max(minRatio, Math.min(maxRatio, ratio));
-            colRatios[idx] = ratio;
-        }
-
-        updateOverlayPositions();
-    }
-
-    function handlePointerUp() {
-        if (isDragging) {
-            isDragging = false;
-            document.querySelectorAll('.crop-line').forEach(l => l.classList.remove('dragging'));
-            sliceAndRenderStickers();
+            if (modeBeforePick) setPreviewMode(modeBeforePick, true);
+            if (statusLine.textContent.startsWith('💧')) statusLine.textContent = '';
         }
     }
 
-    async function sliceAndRenderStickers() {
-        if (!currentImage) return;
+    function onPreviewClick(e) {
+        if (!pickMode || !origData) return;
+        const rect = previewCanvas.getBoundingClientRect();
+        const px = Math.floor((e.clientX - rect.left) / rect.width * imgW);
+        const py = Math.floor((e.clientY - rect.top) / rect.height * imgH);
+        if (px < 0 || py < 0 || px >= imgW || py >= imgH) return;
+        const c = avgColorAt(px, py, 2);   // 取 5×5 平均，避免壓縮雜訊
+        setKeyColor(c);
+        toggleEyedropper();
+        statusLine.textContent = `✅ 已取色 ${$('keyHex').value}`;
+        scheduleRecompute();
+    }
 
-        stickerGrid.innerHTML = '';
-        stickerBlobs = [];
+    // ---------- 去背 + 偵測 ----------
+    function scheduleRecompute(onlyDetect) {
+        if (!origData) return;
+        clearTimeout(recomputeTimer);
+        recomputeTimer = setTimeout(() => recompute(false, onlyDetect === true), 150);
+    }
 
-        const imgW = currentImage.width;
-        const imgH = currentImage.height;
+    function recompute(resetManual, onlyDetect) {
+        if (!origData) return;
+        statusLine.textContent = '⏳ 處理中…';
+        setTimeout(() => {
+            if (!onlyDetect || !currentMask) {
+                const color = hexToRgb($('keyColor').value);
+                const tol = parseInt($('tolRange').value);
+                const expand = clamp(parseInt($('expandPx').value) || 0, 0, 20);
+                lastKeyColor = color;
+                baseMask = computeKeyMask(origData.data, imgW, imgH, color, tol, expand);
+                currentMask = new Uint8Array(baseMask);
+                applyOverridesAll();
+                renderKeyedRegion(0, 0, imgW, imgH);
+            }
+            runDetection(resetManual);
+            drawPreview();
+            renderOverlay();
+            renderAdjust();
+            updateAllThumbs();
+            $('infoCount').textContent = `${boxes.length} / ${TOTAL_CELLS}`;
+            statusLine.textContent = `✅ 已自動偵測 ${boxes.length} 張貼圖的外框，可點選框微調`;
+        }, 20);
+    }
 
-        const rPixels = [0, ...rowRatios.map(r => Math.round(r * imgH)), imgH];
-        const cPixels = [0, ...colRatios.map(c => Math.round(c * imgW)), imgW];
-
-        let count = 1;
-
-        for (let r = 0; r < ROWS; r++) {
-            for (let c = 0; c < COLS; c++) {
-                const left = cPixels[c];
-                const top = rPixels[r];
-                const actualWidth = cPixels[c+1] - left;
-                const actualHeight = rPixels[r+1] - top;
-
-                const canvas = document.createElement('canvas');
-                canvas.width = actualWidth;
-                canvas.height = actualHeight;
-                const ctx = canvas.getContext('2d');
-
-                ctx.drawImage(
-                    currentImage,
-                    left, top, actualWidth, actualHeight,
-                    0, 0, actualWidth, actualHeight
-                );
-
-                const numStr = String(count).padStart(2, '0');
-                const fileName = `LINE貼圖_${numStr}.png`;
-
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                stickerBlobs.push({ name: fileName, blob: blob });
-
-                const objectUrl = URL.createObjectURL(blob);
-
-                const card = document.createElement('div');
-                card.className = 'sticker-card';
-                card.innerHTML = `
-                    <img src="${objectUrl}" alt="${fileName}">
-                    <div class="title">${fileName}</div>
-                    <a href="${objectUrl}" download="${fileName}" class="btn btn-secondary btn-sm">⬇️ 下載 PNG</a>
-                `;
-                stickerGrid.appendChild(card);
-
-                count++;
+    // 依目前的 mask 重畫「去背結果」畫布的某個區域
+    function renderKeyedRegion(l, t, w, h) {
+        const color = lastKeyColor, src = origData.data;
+        const out = new ImageData(w, h);
+        const d = out.data;
+        for (let y = 0; y < h; y++) {
+            let sp = ((t + y) * imgW + l) * 4;
+            let mp = (t + y) * imgW + l;
+            let dp = y * w * 4;
+            for (let x = 0; x < w; x++, sp += 4, mp++, dp += 4) {
+                const m = currentMask[mp];
+                if (m === 255) continue;               // 全透明（預設就是 0,0,0,0）
+                let r = src[sp], g = src[sp + 1], b = src[sp + 2], a = src[sp + 3];
+                if (m > 0) {
+                    // 半透明邊緣：降低 alpha，並稍微去除背景色滲色
+                    const spill = m / 255;
+                    r = r - (color.r - r) * spill * 0.35;
+                    g = g - (color.g - g) * spill * 0.35;
+                    b = b - (color.b - b) * spill * 0.35;
+                    a = Math.round(a * (255 - m) / 255);
+                }
+                d[dp] = r; d[dp + 1] = g; d[dp + 2] = b; d[dp + 3] = a;
             }
         }
+        keyedCanvas.getContext('2d').putImageData(out, l, t);
+    }
+
+    // ---------- 個別去背（點擊 / 框選 / 還原） ----------
+    function applyOverridesAll() {
+        if (!ovr) return;
+        for (let p = 0; p < ovr.length; p++) {
+            const o = ovr[p];
+            if (o === 1) currentMask[p] = 255;
+            else if (o === 2) currentMask[p] = 0;
+        }
+    }
+
+    function refreshMaskRegion(l, t, r, b) {
+        for (let y = t; y < b; y++) {
+            for (let x = l; x < r; x++) {
+                const p = y * imgW + x, o = ovr[p];
+                currentMask[p] = o === 1 ? 255 : (o === 2 ? 0 : baseMask[p]);
+            }
+        }
+        renderKeyedRegion(l, t, r - l, b - t);
+    }
+
+    function afterMaskEdit() {
+        drawPreview();
+        renderAdjust();
+        updateThumb(selected);
+    }
+
+    function setHint(text) { $('adjustHint').textContent = text; }
+
+    function commitOvr(idx, value, region, doneText) {
+        if (!idx.length) { setHint('這個位置沒有需要變更的像素。'); return false; }
+        const prev = new Uint8Array(idx.length);
+        for (let k = 0; k < idx.length; k++) { const p = idx[k]; prev[k] = ovr[p]; ovr[p] = value; }
+        undoStack.push({ idx, prev, region });
+        if (undoStack.length > 40) undoStack.shift();
+        refreshMaskRegion(region[0], region[1], region[2], region[3]);
+        afterMaskEdit();
+        setHint(`${doneText}（${idx.length} 像素）。可按「復原上一步」。`);
+        return true;
+    }
+
+    function undoEdit() {
+        const e = undoStack.pop();
+        if (!e) { setHint('沒有可復原的操作了。'); return; }
+        for (let k = 0; k < e.idx.length; k++) ovr[e.idx[k]] = e.prev[k];
+        refreshMaskRegion(e.region[0], e.region[1], e.region[2], e.region[3]);
+        afterMaskEdit();
+        setHint('已復原上一步。');
+    }
+
+    function boxRegion() { const b = boxes[selected]; return [b.l, b.t, b.r, b.b]; }
+
+    // 點擊：在目前這張的框內，找出與點擊處顏色相近且相連的區域
+    function wandAt(px, py, mode) {
+        const b = boxes[selected]; if (!b) return;
+        const bw = b.r - b.l, bh = b.b - b.t;
+        const lx = px - b.l, ly = py - b.t;
+        if (lx < 0 || ly < 0 || lx >= bw || ly >= bh) return;
+
+        const src = origData.data;
+        const sp = (py * imgW + px) * 4;
+        const tR = src[sp], tG = src[sp + 1], tB = src[sp + 2];
+        const tol = parseInt($('wandTol').value);
+        const tolSq = tol * tol;
+
+        const loc = new Uint8Array(bw * bh);
+        const vis = new Uint8Array(bw * bh);
+        const stack = new Int32Array(bw * bh);
+        let sp2 = 0;
+        const test = (x, y) => {
+            const q = y * bw + x;
+            if (vis[q]) return;
+            vis[q] = 1;
+            const i = ((b.t + y) * imgW + b.l + x) * 4;
+            const dr = src[i] - tR, dg = src[i + 1] - tG, db = src[i + 2] - tB;
+            if (dr * dr + dg * dg + db * db <= tolSq) { loc[q] = 255; stack[sp2++] = q; }
+        };
+        test(lx, ly);
+        while (sp2 > 0) {
+            const q = stack[--sp2];
+            const x = q % bw, y = (q / bw) | 0;
+            if (x > 0) test(x - 1, y);
+            if (x < bw - 1) test(x + 1, y);
+            if (y > 0) test(x, y - 1);
+            if (y < bh - 1) test(x, y + 1);
+        }
+
+        const remove = mode === 'remove';
+        if (remove) dilateRemoved(loc, bw, bh, clamp(parseInt($('wandExpand').value) || 0, 0, 20));
+
+        const idx = [];
+        for (let y = 0; y < bh; y++) {
+            for (let x = 0; x < bw; x++) {
+                if (loc[y * bw + x] !== 255) continue;
+                const gp = (b.t + y) * imgW + b.l + x;
+                if (remove ? currentMask[gp] < 255 : currentMask[gp] > 0) idx.push(gp);
+            }
+        }
+        commitOvr(idx, remove ? 1 : 2, boxRegion(), remove ? '已去除相似顏色區域' : '已還原相似顏色區域');
+    }
+
+    // 框選：整個矩形範圍強制去除 / 還原
+    function boxApply(x0, y0, x1, y1, mode) {
+        const b = boxes[selected]; if (!b) return;
+        const l = clamp(Math.min(x0, x1), b.l, b.r), r = clamp(Math.max(x0, x1), b.l, b.r);
+        const t = clamp(Math.min(y0, y1), b.t, b.b), bt = clamp(Math.max(y0, y1), b.t, b.b);
+        if (r - l < 2 || bt - t < 2) return;
+        const remove = mode === 'boxRemove';
+        const idx = [];
+        for (let y = t; y < bt; y++) {
+            for (let x = l; x < r; x++) {
+                const gp = y * imgW + x;
+                if (remove ? currentMask[gp] < 255 : currentMask[gp] > 0) idx.push(gp);
+            }
+        }
+        commitOvr(idx, remove ? 1 : 2, boxRegion(), remove ? '已框選去除' : '已框選還原');
+    }
+
+    // 移除目前框內「所有」與去背顏色相近的像素（包含被主體圍住、沒連到邊緣的背景）
+    function removeKeyColorInBox() {
+        const b = boxes[selected]; if (!b) return;
+        const bw = b.r - b.l, bh = b.b - b.t;
+        const c = hexToRgb($('keyColor').value);
+        const inner = parseInt($('tolRange').value) * 0.7, innerSq = inner * inner;
+        const src = origData.data;
+        const loc = new Uint8Array(bw * bh);
+        for (let y = 0; y < bh; y++) {
+            for (let x = 0; x < bw; x++) {
+                const i = ((b.t + y) * imgW + b.l + x) * 4;
+                const dr = src[i] - c.r, dg = src[i + 1] - c.g, db = src[i + 2] - c.b;
+                if (dr * dr + dg * dg + db * db <= innerSq) loc[y * bw + x] = 255;
+            }
+        }
+        dilateRemoved(loc, bw, bh, clamp(parseInt($('wandExpand').value) || 0, 0, 20));
+        const idx = [];
+        for (let y = 0; y < bh; y++) {
+            for (let x = 0; x < bw; x++) {
+                if (loc[y * bw + x] !== 255) continue;
+                const gp = (b.t + y) * imgW + b.l + x;
+                if (currentMask[gp] < 255) idx.push(gp);
+            }
+        }
+        commitOvr(idx, 1, boxRegion(), '已移除框內所有相近底色');
+    }
+
+    // 清除這一張框內的所有個別修改，回到自動去背的結果
+    function clearStickerEdits() {
+        const b = boxes[selected]; if (!b) return;
+        const idx = [];
+        for (let y = b.t; y < b.b; y++) for (let x = b.l; x < b.r; x++) { const gp = y * imgW + x; if (ovr[gp] !== 0) idx.push(gp); }
+        commitOvr(idx, 0, boxRegion(), '已清除此張的個別修改');
+    }
+
+    function setAdjustMode(mode) {
+        adjustMode = mode;
+        $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+        $('adjustCanvas').classList.toggle('box-mode', mode.startsWith('box'));
+        const tips = {
+            wand: '點擊圖片上殘留的背景即可去除（會連同相連的相似顏色一起去）。',
+            restore: '點擊被誤去除的地方，可以把相連的相似顏色找回來。',
+            boxRemove: '用手指或滑鼠拖曳出矩形，範圍內全部去除。',
+            boxRestore: '用手指或滑鼠拖曳出矩形，範圍內全部還原。'
+        };
+        setHint(tips[mode]);
+    }
+
+    function zoomAdjust(f) {
+        adjZoom = clamp(adjZoom * f, 1, 8);
+        renderAdjust();
+    }
+
+    function initAdjustCanvas() {
+        const cv = $('adjustCanvas'), sel = $('adjustSel'), inner = $('adjustInner');
+        let start = null, moved = false, pid = null;
+        const isBox = () => adjustMode.startsWith('box');
+        const toImg = (cx, cy) => {
+            const b = boxes[selected];
+            const r = cv.getBoundingClientRect();
+            return { x: b.l + Math.floor((cx - r.left) / r.width * (b.r - b.l)), y: b.t + Math.floor((cy - r.top) / r.height * (b.b - b.t)) };
+        };
+        const updateSel = (cx, cy) => {
+            const r = inner.getBoundingClientRect();
+            const x1 = Math.min(start.x, cx) - r.left, x2 = Math.max(start.x, cx) - r.left;
+            const y1 = Math.min(start.y, cy) - r.top, y2 = Math.max(start.y, cy) - r.top;
+            sel.style.left = x1 + 'px'; sel.style.top = y1 + 'px';
+            sel.style.width = (x2 - x1) + 'px'; sel.style.height = (y2 - y1) + 'px';
+        };
+        cv.addEventListener('pointerdown', (e) => {
+            if (!boxes[selected] || !origData) return;
+            start = { x: e.clientX, y: e.clientY }; moved = false; pid = e.pointerId;
+            try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+            if (isBox()) { e.preventDefault(); sel.style.display = 'block'; updateSel(e.clientX, e.clientY); }
+        });
+        cv.addEventListener('pointermove', (e) => {
+            if (!start || e.pointerId !== pid) return;
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true;
+            if (isBox()) updateSel(e.clientX, e.clientY);
+        });
+        cv.addEventListener('pointerup', (e) => {
+            if (!start || e.pointerId !== pid) return;
+            const s = start; start = null; sel.style.display = 'none';
+            if (isBox()) {
+                if (moved) { const a = toImg(s.x, s.y), c = toImg(e.clientX, e.clientY); boxApply(a.x, a.y, c.x, c.y, adjustMode); }
+            } else if (!moved) {
+                const p = toImg(e.clientX, e.clientY);
+                wandAt(p.x, p.y, adjustMode === 'restore' ? 'restore' : 'remove');
+            }
+        });
+        cv.addEventListener('pointercancel', () => { start = null; sel.style.display = 'none'; });
+    }
+
+    function runDetection(resetManual) {
+        const pad = clamp(parseInt($('padPx').value) || 0, 0, 50);
+        autoBoxes = detectBoxes(currentMask, imgW, imgH, pad);
+        if (resetManual || boxes.length !== TOTAL_CELLS) boxes = autoBoxes.map(b => ({ ...b, manual: false }));
+        else autoBoxes.forEach((b, i) => { if (!boxes[i].manual) boxes[i] = { ...b, manual: false }; });
+    }
+
+    function redetectAll() {
+        if (!origData) return;
+        recompute(true, true);
+    }
+
+    function redetectOne() {
+        if (!autoBoxes[selected]) return;
+        boxes[selected] = { ...autoBoxes[selected], manual: false };
+        refreshSelected();
+    }
+
+    function drawPreview() {
+        const ctx = previewCanvas.getContext('2d');
+        ctx.clearRect(0, 0, imgW, imgH);
+        ctx.drawImage(previewMode === 'orig' ? origCanvas : keyedCanvas, 0, 0);
+    }
+
+    function setPreviewMode(mode, silent) {
+        previewMode = mode;
+        $('modeKeyed').classList.toggle('active', mode === 'keyed');
+        $('modeOrig').classList.toggle('active', mode === 'orig');
+        if (origData) drawPreview();
+    }
+
+    // ---------- 偵測框 ----------
+    function renderOverlay() {
+        boxLayer.innerHTML = '';
+        boxes.forEach((b, i) => {
+            const div = document.createElement('div');
+            div.className = 'det-box' + (i === selected ? ' selected' : '');
+            const color = `hsl(${(i * 23) % 360}, 85%, 45%)`;
+            div.style.borderColor = color;
+            div.style.left = (b.l / imgW * 100) + '%';
+            div.style.top = (b.t / imgH * 100) + '%';
+            div.style.width = ((b.r - b.l) / imgW * 100) + '%';
+            div.style.height = ((b.b - b.t) / imgH * 100) + '%';
+            const label = document.createElement('span');
+            label.style.background = color;
+            label.textContent = pad2(i + 1) + (b.manual ? '✎' : '');
+            div.appendChild(label);
+            div.addEventListener('click', () => selectSticker(i));
+            boxLayer.appendChild(div);
+        });
+    }
+
+    function selectSticker(i) {
+        if (i !== selected) adjZoom = 1;
+        selected = clamp(i, 0, TOTAL_CELLS - 1);
+        renderOverlay();
+        renderAdjust();
+        cardCanvases.forEach((c, idx) => c.parentElement.classList.toggle('selected', idx === selected));
+    }
+
+    function selectRelative(d) { selectSticker((selected + d + TOTAL_CELLS) % TOTAL_CELLS); }
+
+    function refreshSelected() {
+        renderOverlay();
+        renderAdjust();
+        updateThumb(selected);
+    }
+
+    // ---------- 手動微調 ----------
+    function adjustEdge(edge, delta) {   // delta > 0 = 往外擴、< 0 = 往內縮
+        const b = boxes[selected]; if (!b) return;
+        if (edge === 'top')    b.t = clamp(b.t - delta, 0, b.b - MIN_BOX);
+        if (edge === 'bottom') b.b = clamp(b.b + delta, b.t + MIN_BOX, imgH);
+        if (edge === 'left')   b.l = clamp(b.l - delta, 0, b.r - MIN_BOX);
+        if (edge === 'right')  b.r = clamp(b.r + delta, b.l + MIN_BOX, imgW);
+        b.manual = true;
+        refreshSelected();
+    }
+
+    function moveBox(dx, dy) {
+        const b = boxes[selected]; if (!b) return;
+        const w = b.r - b.l, h = b.b - b.t;
+        b.l = clamp(b.l + dx, 0, imgW - w); b.r = b.l + w;
+        b.t = clamp(b.t + dy, 0, imgH - h); b.b = b.t + h;
+        b.manual = true;
+        refreshSelected();
+    }
+
+    function renderAdjust() {
+        const b = boxes[selected]; if (!b) return;
+        $('selLabel').textContent = `第 ${pad2(selected + 1)} 張${b.manual ? '（已手動調整）' : ''}`;
+        const w = b.r - b.l, h = b.b - b.t;
+        $('boxSizeText').textContent = `${w} × ${h} px　位置 (${b.l}, ${b.t})`;
+        drawCrop(selected, $('adjustCanvas'));
+        // 以「完整放進視窗」為基準，再乘上放大倍率
+        const holder = $('adjustPreview');
+        const cw = Math.max(120, holder.clientWidth - 20);
+        const baseW = Math.min(cw, 340 * w / h);
+        $('adjustInner').style.width = (baseW * adjZoom) + 'px';
+        $('adjZoomLabel').textContent = Math.round(adjZoom * 100) + '%';
+    }
+
+    // ---------- 輸出 ----------
+    function drawCrop(i, canvas) {
+        const b = boxes[i]; if (!b || !keyedCanvas) return;
+        const w = b.r - b.l, h = b.b - b.t;
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(keyedCanvas, b.l, b.t, w, h, 0, 0, w, h);
+    }
+
+    function buildCards() {
+        stickerGrid.innerHTML = '';
+        cardCanvases = [];
+        for (let i = 0; i < TOTAL_CELLS; i++) {
+            const card = document.createElement('div');
+            card.className = 'sticker-card' + (i === 0 ? ' selected' : '');
+            const canvas = document.createElement('canvas');
+            canvas.width = 10; canvas.height = 10;
+            const title = document.createElement('div');
+            title.className = 'title';
+            title.textContent = `LINE貼圖_${pad2(i + 1)}.png`;
+            const row = document.createElement('div');
+            row.className = 'btn-row';
+            const dl = document.createElement('button');
+            dl.className = 'btn btn-secondary btn-sm'; dl.textContent = '⬇️ 下載';
+            dl.onclick = () => downloadOne(i);
+            const ed = document.createElement('button');
+            ed.className = 'btn btn-outline btn-sm'; ed.textContent = '✏️ 微調';
+            ed.onclick = () => { selectSticker(i); $('adjustSection').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+            row.appendChild(dl); row.appendChild(ed);
+            card.appendChild(canvas); card.appendChild(title); card.appendChild(row);
+            stickerGrid.appendChild(card);
+            cardCanvases.push(canvas);
+        }
+    }
+
+    function updateThumb(i) { if (cardCanvases[i]) drawCrop(i, cardCanvases[i]); }
+    function updateAllThumbs() { for (let i = 0; i < TOTAL_CELLS; i++) updateThumb(i); }
+
+    function cropToBlob(i) {
+        const c = document.createElement('canvas');
+        drawCrop(i, c);
+        return new Promise(resolve => c.toBlob(resolve, 'image/png'));
+    }
+
+    async function downloadOne(i) {
+        const blob = await cropToBlob(i);
+        triggerDownload(blob, `LINE貼圖_${pad2(i + 1)}.png`);
+    }
+
+    function triggerDownload(blob, name) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
     async function downloadAllZip() {
-        if (stickerBlobs.length === 0) {
-            showAlert('⚠️ 請先上傳圖片');
-            return;
-        }
-
+        if (!boxes.length) { showAlert('⚠️ 請先上傳圖片'); return; }
+        const progressBox = $('progressBox'), progressText = $('progressText'), progressBarFill = $('progressBarFill');
         try {
             progressBox.style.display = 'block';
             progressBarFill.style.width = '0%';
             progressText.textContent = '正在製作 ZIP... (0%)';
 
             const zip = new JSZip();
-            stickerBlobs.forEach(item => {
-                zip.file(item.name, item.blob);
-            });
+            for (let i = 0; i < TOTAL_CELLS; i++) {
+                const blob = await cropToBlob(i);
+                zip.file(`LINE貼圖_${pad2(i + 1)}.png`, blob);
+                const p = Math.floor((i + 1) / TOTAL_CELLS * 40);
+                progressBarFill.style.width = p + '%';
+                progressText.textContent = `正在處理貼圖... (${p}%)`;
+            }
 
-            const content = await zip.generateAsync({ type: 'blob' }, (metadata) => {
-                const percent = Math.floor(metadata.percent);
+            const content = await zip.generateAsync({ type: 'blob' }, (m) => {
+                const percent = 40 + Math.floor(m.percent * 0.6);
                 progressBarFill.style.width = percent + '%';
                 progressText.textContent = `正在製作 ZIP... (${percent}%)`;
             });
 
-            const zipFileName = 'LINE貼圖_16張_微調切割.zip';
-            const downloadUrl = URL.createObjectURL(content);
-            const a = document.createElement('a');
-            a.href = downloadUrl;
-            a.download = zipFileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-
+            triggerDownload(content, 'LINE貼圖_16張.zip');
             progressText.textContent = '🎉 完成！16 張 LINE 貼圖已打包完成！';
-            setTimeout(() => {
-                progressBox.style.display = 'none';
-            }, 3000);
-
+            setTimeout(() => { progressBox.style.display = 'none'; }, 3000);
         } catch (err) {
             console.error(err);
             showAlert('❌ ZIP 製作失敗，請再試一次');
@@ -1015,17 +1290,19 @@
     }
 
     function resetApp() {
-        currentImage = null;
-        stickerBlobs = [];
+        origCanvas = origData = keyedCanvas = currentMask = baseMask = ovr = null; undoStack = [];
+        boxes = []; autoBoxes = []; selected = 0;
+        if (pickMode) toggleEyedropper();
         fileInput.value = '';
-        imageInfoBox.style.display = 'none';
-        previewSection.style.display = 'none';
-        resultSection.style.display = 'none';
+        $('imageInfoBox').style.display = 'none';
+        ['previewSection', 'adjustSection', 'resultSection'].forEach(id => $(id).style.display = 'none');
         alertBox.style.display = 'none';
-        
-        document.getElementById('step2-indicator').classList.remove('active');
-        document.getElementById('step3-indicator').classList.remove('active');
+        $('step2-indicator').classList.remove('active');
+        $('step3-indicator').classList.remove('active');
+        statusLine.textContent = '';
     }
+
+    initEvents();
 </script>
 
 </body>
