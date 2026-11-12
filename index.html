@@ -117,28 +117,50 @@
         .det-box.selected { border-width: 3px; background: rgba(255, 46, 147, 0.14); z-index: 5; }
         .status-line { margin-top: 10px; text-align: center; font-size: 0.88rem; font-weight: 600; color: #0984E3; min-height: 1.3em; }
 
-        /* ===== 手動微調面板 ===== */
-        .adjust-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
-        .adjust-preview { background-color: #f0f0f0; background-image: linear-gradient(45deg, #d8d8d8 25%, transparent 25%), linear-gradient(-45deg, #d8d8d8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d8d8d8 75%), linear-gradient(-45deg, transparent 75%, #d8d8d8 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0px; border-radius: 12px; padding: 10px; min-height: 200px; max-height: 400px; overflow: auto; text-align: center; -webkit-overflow-scrolling: touch; }
-        .adjust-inner { position: relative; display: inline-block; vertical-align: top; line-height: 0; }
-        .adjust-inner canvas { display: block; width: 100%; height: auto; touch-action: pan-x pan-y; cursor: crosshair; image-rendering: auto; }
-        .adjust-inner canvas.box-mode { touch-action: none; }
-        #adjustSel { position: absolute; display: none; border: 2px dashed #FF2E93; background: rgba(255,46,147,.15); pointer-events: none; }
-        .wand-panel { margin-top: 14px; background: #F8F9FA; border: 1px solid #eee; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-        .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        .mode-grid button { min-height: 42px; border: 1px solid #ccc; background: #fff; border-radius: 10px; font-size: 0.85rem; font-weight: 700; color: var(--text-sub); cursor: pointer; }
-        .mode-grid button.active { background: #FFEAF3; border-color: #FF2E93; color: #C2185B; }
-        .selector-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-        .selector-row .label { font-weight: 800; font-size: 1.05rem; }
-        .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; flex-wrap: wrap; }
-        .edge-table { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 12px; }
-        .edge-table .edge-name { font-weight: 700; font-size: 0.92rem; }
-        .edge-table button, .move-pad button { min-height: 44px; border: 1px solid #ccc; background: #fff; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer; color: var(--text-main); touch-action: manipulation; }
-        .edge-table button:active, .move-pad button:active { background: #E8F5E9; border-color: var(--primary-color); }
-        .move-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
-        .move-pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 44px); gap: 6px; justify-content: center; margin-bottom: 12px; }
-        .move-pad .up { grid-column: 2; grid-row: 1; } .move-pad .left { grid-column: 1; grid-row: 2; } .move-pad .right { grid-column: 3; grid-row: 2; } .move-pad .down { grid-column: 2; grid-row: 3; }
-        .box-size { font-size: 0.8rem; color: var(--text-sub); text-align: center; margin-top: 8px; }
+        /* ===== 全螢幕調整畫面 ===== */
+        .be-modal { position: fixed; inset: 0; z-index: 1000; background: #0b1220; color: #f8fafc; display: none; flex-direction: column; height: 100vh; height: 100dvh; user-select: none; }
+        .be-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 6px 16px; background: #111a2e; border-bottom: 1px solid #243049; min-height: 54px; flex-shrink: 0; }
+        .be-head span { font-weight: 800; font-size: 1.05rem; }
+        .be-head button { border: none; background: transparent; color: #94a3b8; font-size: 1.7rem; padding: 6px 12px; cursor: pointer; }
+        .be-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #0f172a; flex-shrink: 0; }
+        .be-nav button { border: 1px solid #334155; background: #1e293b; color: #e2e8f0; border-radius: 10px; min-height: 46px; padding: 0 14px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+        .be-nav .be-size { flex: 1; text-align: center; font-size: 0.9rem; color: #94a3b8; font-weight: 600; }
+        .be-stage { position: relative; flex: 1; min-height: 140px; background-color: #2b3447; background-image: linear-gradient(45deg, #374357 25%, transparent 25%), linear-gradient(-45deg, #374357 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #374357 75%), linear-gradient(-45deg, transparent 75%, #374357 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px; overflow: hidden; }
+        .be-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+        .be-zoom { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 3; }
+        .be-zoom button { min-width: 48px; height: 44px; padding: 0 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(15,23,42,.85); color: #fff; border-radius: 10px; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
+        .be-banner { position: absolute; left: 8px; top: 8px; right: 210px; z-index: 3; background: #dc2626; color: #fff; font-weight: 800; font-size: 0.9rem; padding: 8px 12px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.4); line-height: 1.35; display: none; }
+        .be-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #0f172a; border-top: 1px solid #243049; flex-shrink: 0; }
+        .be-tabs button { min-height: 50px; border: none; background: transparent; color: #94a3b8; font-size: 1.02rem; font-weight: 800; border-bottom: 3px solid transparent; cursor: pointer; }
+        .be-tabs button.active { color: #38bdf8; border-bottom-color: #38bdf8; background: #162036; }
+        .be-panel { flex-shrink: 0; padding: 10px 12px; background: #0f172a; display: flex; flex-direction: column; gap: 10px; max-height: 44vh; max-height: 44dvh; overflow-y: auto; }
+        .be-row { display: flex; gap: 8px; align-items: center; }
+        .be-edges { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .be-edges button, .be-steps button { min-height: 48px; border: 1px solid #334155; background: #1e293b; color: #cbd5e1; border-radius: 10px; font-size: 0.98rem; font-weight: 700; cursor: pointer; }
+        .be-edges button.active { background: #facc15; border-color: #facc15; color: #1f2937; }
+        .be-steps { display: flex; gap: 6px; flex: 0 0 auto; }
+        .be-steps button { width: 54px; }
+        .be-steps button.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+        .be-nudge { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .be-nudge button { min-height: 58px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; border-radius: 12px; font-size: 1.08rem; font-weight: 800; touch-action: manipulation; cursor: pointer; }
+        .be-nudge button:active { background: #312e81; border-color: #4f46e5; }
+        .be-modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .be-modes button { min-height: 58px; border: 1px solid #334155; background: #1e293b; color: #cbd5e1; border-radius: 10px; font-size: 0.78rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 4px 2px; line-height: 1.15; }
+        .be-modes button .ic { font-size: 1.25rem; }
+        .be-modes button.active { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+        .be-modes button[data-mode="view"].active { background: #1e3a5f; border-color: #38bdf8; }
+        .be-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .be-actions button { min-height: 52px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer; padding: 4px 6px; line-height: 1.2; }
+        .be-actions button:active { background: #312e81; }
+        .be-hint { font-size: 0.82rem; color: #94a3b8; line-height: 1.45; }
+        .be-adv { border: 1px solid #243049; border-radius: 10px; padding: 8px 10px; background: #111a2e; }
+        .be-adv summary { font-size: 0.9rem; font-weight: 700; color: #cbd5e1; cursor: pointer; min-height: 34px; display: flex; align-items: center; }
+        .be-adv .adv-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 0.9rem; font-weight: 600; flex-wrap: wrap; }
+        .be-adv input[type="range"] { flex: 1; min-width: 120px; height: 30px; accent-color: #4f46e5; }
+        .be-adv input[type="number"] { width: 70px; height: 40px; border: 1px solid #334155; border-radius: 8px; background: #0b1220; color: #fff; text-align: center; font-size: 1rem; font-weight: 700; }
+        .be-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; background: #111a2e; border-top: 1px solid #243049; flex-shrink: 0; }
+        .be-foot button { min-height: 54px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 1.02rem; font-weight: 800; cursor: pointer; }
+        .be-foot button.primary { background: #00B900; border-color: #00B900; color: #fff; }
 
         /* ===== 結果卡片 ===== */
         .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
@@ -267,7 +289,7 @@
                     <button id="modeKeyed" class="active" onclick="setPreviewMode('keyed')">去背結果</button>
                     <button id="modeOrig" onclick="setPreviewMode('orig')">原圖</button>
                 </div>
-                <span class="key-hint">點下方圖片上的框可選取該貼圖</span>
+                <span class="key-hint">點一下下方圖片上的框，開啟全螢幕微調</span>
             </div>
         </div>
 
@@ -278,101 +300,9 @@
         <div class="status-line" id="statusLine"></div>
     </div>
 
-    <!-- 手動微調 -->
-    <div class="card" id="adjustSection" style="display: none;">
-        <div class="card-title"><span>③ 手動微調框選範圍</span></div>
-        <div class="adjust-layout">
-            <div>
-                <div class="adjust-preview" id="adjustPreview">
-                    <div class="adjust-inner" id="adjustInner">
-                        <canvas id="adjustCanvas"></canvas>
-                        <div id="adjustSel"></div>
-                    </div>
-                </div>
-                <div class="box-size" id="boxSizeText">-</div>
-
-                <div class="wand-panel">
-                    <div class="move-title">🪄 個別去背工具（直接在上方圖片上操作）</div>
-                    <div class="mode-grid" id="modeSeg">
-                        <button data-mode="wand" class="active">🪄 點擊去背</button>
-                        <button data-mode="restore">↩ 點擊還原</button>
-                        <button data-mode="boxRemove">▭ 框選去背</button>
-                        <button data-mode="boxRestore">▭ 框選還原</button>
-                    </div>
-                    <div class="key-row">
-                        <span>點選容許值</span>
-                        <input type="range" class="grow" id="wandTol" min="5" max="120" value="30">
-                        <span id="wandTolVal" style="width:28px; text-align:right;">30</span>
-                    </div>
-                    <div class="key-row">
-                        <span>點擊去背外擴</span>
-                        <input type="number" id="wandExpand" min="0" max="20" value="2">
-                        <span>像素</span>
-                    </div>
-                    <div class="key-row">
-                        <span>放大檢視</span>
-                        <button class="btn btn-outline" onclick="zoomAdjust(1/1.5)">－</button>
-                        <span id="adjZoomLabel" style="min-width:48px; text-align:center;">100%</span>
-                        <button class="btn btn-outline" onclick="zoomAdjust(1.5)">＋</button>
-                    </div>
-                    <div class="controls-row" style="justify-content:flex-start; margin-top:0;">
-                        <button class="btn btn-outline" onclick="undoEdit()">↺ 復原上一步</button>
-                        <button class="btn btn-outline" onclick="removeKeyColorInBox()">🧹 移除框內所有底色</button>
-                        <button class="btn btn-outline" onclick="clearStickerEdits()">🗑️ 清除此張修改</button>
-                    </div>
-                    <div class="key-hint" id="adjustHint">點擊圖片上殘留的背景即可去除；「移除框內所有底色」會把這個框內所有與去背顏色相近的地方（包含被主體圍住、沒有連到邊緣的區域）一次去掉。</div>
-                </div>
-            </div>
-            <div>
-                <div class="selector-row">
-                    <button class="btn btn-outline" onclick="selectRelative(-1)">◀ 上一張</button>
-                    <span class="label" id="selLabel">第 01 張</span>
-                    <button class="btn btn-outline" onclick="selectRelative(1)">下一張 ▶</button>
-                </div>
-
-                <div class="step-row">
-                    <span>每次移動</span>
-                    <div class="seg" id="stepSeg">
-                        <button data-step="1">1px</button>
-                        <button data-step="5" class="active">5px</button>
-                        <button data-step="20">20px</button>
-                    </div>
-                    <span class="key-hint">（按住按鈕可連續調整）</span>
-                </div>
-
-                <div class="edge-table">
-                    <div class="edge-name">上邊</div>
-                    <button data-act="edge" data-edge="top" data-dir="1">▲ 外擴</button>
-                    <button data-act="edge" data-edge="top" data-dir="-1">▼ 內縮</button>
-                    <div class="edge-name">下邊</div>
-                    <button data-act="edge" data-edge="bottom" data-dir="1">▼ 外擴</button>
-                    <button data-act="edge" data-edge="bottom" data-dir="-1">▲ 內縮</button>
-                    <div class="edge-name">左邊</div>
-                    <button data-act="edge" data-edge="left" data-dir="1">◀ 外擴</button>
-                    <button data-act="edge" data-edge="left" data-dir="-1">▶ 內縮</button>
-                    <div class="edge-name">右邊</div>
-                    <button data-act="edge" data-edge="right" data-dir="1">▶ 外擴</button>
-                    <button data-act="edge" data-edge="right" data-dir="-1">◀ 內縮</button>
-                </div>
-
-                <div class="move-title">整個框一起移動</div>
-                <div class="move-pad">
-                    <button class="up" data-act="move" data-dx="0" data-dy="-1">▲</button>
-                    <button class="left" data-act="move" data-dx="-1" data-dy="0">◀</button>
-                    <button class="right" data-act="move" data-dx="1" data-dy="0">▶</button>
-                    <button class="down" data-act="move" data-dx="0" data-dy="1">▼</button>
-                </div>
-
-                <div class="controls-row" style="margin-top:0;">
-                    <button class="btn btn-outline" onclick="redetectOne()">🎯 重新偵測此張</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- 步驟四：結果與下載 -->
     <div class="card" id="resultSection" style="display: none;">
-        <div class="card-title">④ 16 張獨立貼圖結果</div>
+        <div class="card-title">③ 16 張獨立貼圖結果</div>
 
         <div style="margin-bottom: 20px;">
             <button class="btn btn-large" onclick="downloadAllZip()">⚡ 一鍵下載 16 張 ZIP 打包檔</button>
@@ -388,6 +318,91 @@
     <footer>
         LINE 16 張貼圖自動切割工具 &copy; 本機端 Canvas/JSZip 技術驅動，免上傳、安全快速。
     </footer>
+</div>
+
+<!-- 📐 全螢幕：調整單張貼圖的範圍與去背（點一下框、或按「✏️ 微調」開啟） -->
+<div class="be-modal" id="boxEditor">
+    <div class="be-head">
+        <span id="beTitle">調整第 1 張</span>
+        <button onclick="closeBoxEditor()" aria-label="關閉">✕</button>
+    </div>
+    <div class="be-nav">
+        <button onclick="beGo(-1)">◀ 上一張</button>
+        <span class="be-size" id="beSize">-</span>
+        <button onclick="beGo(1)">下一張 ▶</button>
+    </div>
+
+    <div class="be-stage" id="beStage">
+        <canvas id="beCanvas"></canvas>
+        <div class="be-banner" id="beBanner"></div>
+        <div class="be-zoom">
+            <button onclick="beZoomBtn(1/1.5)" aria-label="縮小">－</button>
+            <button onclick="beZoomBtn(1.5)" aria-label="放大">＋</button>
+            <button onclick="beFit()" aria-label="重新置中">⟲</button>
+            <button id="beOrigBtn" onclick="beToggleOrig()">去背</button>
+        </div>
+    </div>
+
+    <div class="be-tabs">
+        <button id="beTabRange" class="active" onclick="beSwitchTab('range')">📐 調整範圍</button>
+        <button id="beTabCut" onclick="beSwitchTab('cut')">🪄 去背修飾</button>
+    </div>
+
+    <!-- 分頁：範圍 -->
+    <div class="be-panel" id="bePanelRange">
+        <div class="be-row">
+            <div class="be-edges" id="beEdges">
+                <button data-edge="top">上邊</button>
+                <button data-edge="bottom">下邊</button>
+                <button data-edge="left">左邊</button>
+                <button data-edge="right">右邊</button>
+            </div>
+            <div class="be-steps" id="beSteps">
+                <button data-step="1" class="active">1px</button>
+                <button data-step="5">5px</button>
+            </div>
+        </div>
+        <div class="be-nudge" id="beNudge">
+            <button data-dir="-1" id="beShrink">▼ 內縮</button>
+            <button data-dir="1" id="beGrow">▲ 外擴</button>
+        </div>
+        <div class="be-hint">直接在圖片上拖曳框的邊或角，也可以先選一條邊，再用大按鈕一格一格微調（按住可連續調整）。空白處拖曳可移動畫面，兩指可縮放。</div>
+    </div>
+
+    <!-- 分頁：去背 -->
+    <div class="be-panel" id="bePanelCut" style="display:none;">
+        <div class="be-modes" id="beModes">
+            <button data-mode="view" class="active"><span class="ic">🖐</span><span>檢視</span></button>
+            <button data-mode="wand"><span class="ic">🪄</span><span>點擊去背</span></button>
+            <button data-mode="restore"><span class="ic">↩</span><span>點擊還原</span></button>
+            <button data-mode="boxRemove"><span class="ic">▭</span><span>框選去背</span></button>
+            <button data-mode="boxRestore"><span class="ic">▭</span><span>框選還原</span></button>
+        </div>
+        <div class="be-actions">
+            <button onclick="undoEdit()">↺ 復原上一步</button>
+            <button onclick="removeKeyColorInBox()">🧹 移除框內底色</button>
+            <button onclick="clearStickerEdits()">🗑️ 清除此張修改</button>
+        </div>
+        <details class="be-adv">
+            <summary>⚙️ 進階設定</summary>
+            <div class="adv-row">
+                <span>點選容許值</span>
+                <input type="range" id="wandTol" min="5" max="120" value="30" oninput="document.getElementById('wandTolVal').textContent=this.value">
+                <span id="wandTolVal" style="width:28px; text-align:right;">30</span>
+            </div>
+            <div class="adv-row">
+                <span>點擊去背外擴</span>
+                <input type="number" id="wandExpand" min="0" max="20" value="0">
+                <span>像素（只往被點到的那一塊周圍擴）</span>
+            </div>
+        </details>
+        <div class="be-hint" id="beHint">🖐 檢視模式：可以放心縮放、拖曳畫面，不會改到圖片。要去背請先選上面的工具。</div>
+    </div>
+
+    <div class="be-foot">
+        <button onclick="beRestore()">🎯 還原此張範圍</button>
+        <button class="primary" onclick="closeBoxEditor()">✓ 完成</button>
+    </div>
 </div>
 
 <script>
@@ -644,8 +659,7 @@
     let ovr = null;                              // 個別修改：0 = 無、1 = 強制去除、2 = 強制保留
     let lastKeyColor = { r: 0, g: 255, b: 0 };
     let undoStack = [];
-    let adjustMode = 'wand';
-    let adjZoom = 1;
+    let adjustMode = 'view';   // view = 檢視（預設，不會改到圖片）
 
     function showAlert(msg) {
         alertBox.textContent = msg;
@@ -687,35 +701,7 @@
         // 滴管：點擊預覽圖取色
         previewCanvas.addEventListener('click', onPreviewClick);
 
-        // 每次移動的像素
-        $('stepSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-            stepSize = parseInt(b.dataset.step);
-            $('stepSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
-        }));
-
-        // 個別去背工具
-        $('modeSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setAdjustMode(b.dataset.mode)));
-        $('wandTol').addEventListener('input', () => { $('wandTolVal').textContent = $('wandTol').value; });
-        initAdjustCanvas();
-
-        // 微調按鈕（支援按住連續調整）
-        document.querySelectorAll('#adjustSection [data-act]').forEach(bindHold);
-    }
-
-    function bindHold(btn) {
-        let delayTimer = null, repeatTimer = null;
-        const fire = () => {
-            if (btn.dataset.act === 'edge') adjustEdge(btn.dataset.edge, parseInt(btn.dataset.dir) * stepSize);
-            else moveBox(parseInt(btn.dataset.dx) * stepSize, parseInt(btn.dataset.dy) * stepSize);
-        };
-        const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
-        btn.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            fire();
-            delayTimer = setTimeout(() => { repeatTimer = setInterval(fire, 70); }, 350);
-        });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
-        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        setupBoxEditor();
     }
 
     function handleFile(file) {
@@ -752,12 +738,12 @@
         $('infoFileSize').textContent = formatBytes(file.size);
         $('imageInfoBox').style.display = 'block';
 
-        ['previewSection', 'adjustSection', 'resultSection'].forEach(id => $(id).style.display = 'block');
+        ['previewSection', 'resultSection'].forEach(id => $(id).style.display = 'block');
         $('step2-indicator').classList.add('active');
         $('step3-indicator').classList.add('active');
 
         boxes = []; selected = 0;
-        ovr = new Uint8Array(imgW * imgH); undoStack = []; adjZoom = 1;
+        ovr = new Uint8Array(imgW * imgH); undoStack = [];
         buildCards();
         autoPickBackground(false);
         setPreviewMode('keyed', true);
@@ -907,11 +893,11 @@
 
     function afterMaskEdit() {
         drawPreview();
-        renderAdjust();
         updateThumb(selected);
+        if (beOpen) beInvalidate();
     }
 
-    function setHint(text) { $('adjustHint').textContent = text; }
+    function setHint(text) { $('beHint').textContent = text; }
 
     function commitOvr(idx, value, region, doneText) {
         if (!idx.length) { setHint('這個位置沒有需要變更的像素。'); return false; }
@@ -936,15 +922,25 @@
 
     function boxRegion() { const b = boxes[selected]; return [b.l, b.t, b.r, b.b]; }
 
-    // 點擊：在目前這張的框內，找出與點擊處顏色相近且相連的區域
+    // 目前「還看得到」的像素（遮罩值小於 128）；已經被去掉的外圍背景不算
+    const isVisible = (p) => currentMask[p] < 128;
+
+    // 點擊去背 / 點擊還原：
+    //  去背：只在「還看得到」且顏色相近、彼此相連的像素中找，碰到已經去掉的部分就停下來，所以不會動到外圍。
+    //  還原：只在「已經被去掉」且顏色相近、彼此相連的像素中找。
     function wandAt(px, py, mode) {
         const b = boxes[selected]; if (!b) return;
         const bw = b.r - b.l, bh = b.b - b.t;
         const lx = px - b.l, ly = py - b.t;
         if (lx < 0 || ly < 0 || lx >= bw || ly >= bh) return;
+        const remove = mode === 'remove';
+
+        const seedP = py * imgW + px;
+        if (remove && !isVisible(seedP)) { setHint('這個位置已經是透明的了。請點圖片上還看得到、想去掉的地方。'); return; }
+        if (!remove && isVisible(seedP)) { setHint('這個位置本來就有保留。要找回被去掉的地方，請點已經透明的區域。'); return; }
 
         const src = origData.data;
-        const sp = (py * imgW + px) * 4;
+        const sp = seedP * 4;
         const tR = src[sp], tG = src[sp + 1], tB = src[sp + 2];
         const tol = parseInt($('wandTol').value);
         const tolSq = tol * tol;
@@ -952,18 +948,20 @@
         const loc = new Uint8Array(bw * bh);
         const vis = new Uint8Array(bw * bh);
         const stack = new Int32Array(bw * bh);
-        let sp2 = 0;
+        let top = 0;
         const test = (x, y) => {
             const q = y * bw + x;
             if (vis[q]) return;
             vis[q] = 1;
-            const i = ((b.t + y) * imgW + b.l + x) * 4;
+            const gp = (b.t + y) * imgW + b.l + x;
+            if (isVisible(gp) !== remove) return;                 // 去背只走看得到的；還原只走已透明的
+            const i = gp * 4;
             const dr = src[i] - tR, dg = src[i + 1] - tG, db = src[i + 2] - tB;
-            if (dr * dr + dg * dg + db * db <= tolSq) { loc[q] = 255; stack[sp2++] = q; }
+            if (dr * dr + dg * dg + db * db <= tolSq) { loc[q] = 255; stack[top++] = q; }
         };
         test(lx, ly);
-        while (sp2 > 0) {
-            const q = stack[--sp2];
+        while (top > 0) {
+            const q = stack[--top];
             const x = q % bw, y = (q / bw) | 0;
             if (x > 0) test(x - 1, y);
             if (x < bw - 1) test(x + 1, y);
@@ -971,7 +969,7 @@
             if (y < bh - 1) test(x, y + 1);
         }
 
-        const remove = mode === 'remove';
+        // 去背外擴：只往「這次點到的那一塊」的周圍多擴 N 像素（預設 0）
         if (remove) dilateRemoved(loc, bw, bh, clamp(parseInt($('wandExpand').value) || 0, 0, 20));
 
         const idx = [];
@@ -982,7 +980,7 @@
                 if (remove ? currentMask[gp] < 255 : currentMask[gp] > 0) idx.push(gp);
             }
         }
-        commitOvr(idx, remove ? 1 : 2, boxRegion(), remove ? '已去除相似顏色區域' : '已還原相似顏色區域');
+        commitOvr(idx, remove ? 1 : 2, boxRegion(), remove ? '已去除被點到的區域' : '已還原被點到的區域');
     }
 
     // 框選：整個矩形範圍強制去除 / 還原
@@ -1002,7 +1000,7 @@
         commitOvr(idx, remove ? 1 : 2, boxRegion(), remove ? '已框選去除' : '已框選還原');
     }
 
-    // 移除目前框內「所有」與去背顏色相近的像素（包含被主體圍住、沒連到邊緣的背景）
+    // 移除目前框內「還看得到」且與去背顏色相近的像素（包含被主體圍住、沒連到邊緣的背景），不會再碰已經透明的外圍
     function removeKeyColorInBox() {
         const b = boxes[selected]; if (!b) return;
         const bw = b.r - b.l, bh = b.b - b.t;
@@ -1012,7 +1010,9 @@
         const loc = new Uint8Array(bw * bh);
         for (let y = 0; y < bh; y++) {
             for (let x = 0; x < bw; x++) {
-                const i = ((b.t + y) * imgW + b.l + x) * 4;
+                const gp = (b.t + y) * imgW + b.l + x;
+                if (!isVisible(gp)) continue;
+                const i = gp * 4;
                 const dr = src[i] - c.r, dg = src[i + 1] - c.g, db = src[i + 2] - c.b;
                 if (dr * dr + dg * dg + db * db <= innerSq) loc[y * bw + x] = 255;
             }
@@ -1026,7 +1026,7 @@
                 if (currentMask[gp] < 255) idx.push(gp);
             }
         }
-        commitOvr(idx, 1, boxRegion(), '已移除框內所有相近底色');
+        commitOvr(idx, 1, boxRegion(), '已移除框內還看得到的相近底色');
     }
 
     // 清除這一張框內的所有個別修改，回到自動去背的結果
@@ -1035,64 +1035,6 @@
         const idx = [];
         for (let y = b.t; y < b.b; y++) for (let x = b.l; x < b.r; x++) { const gp = y * imgW + x; if (ovr[gp] !== 0) idx.push(gp); }
         commitOvr(idx, 0, boxRegion(), '已清除此張的個別修改');
-    }
-
-    function setAdjustMode(mode) {
-        adjustMode = mode;
-        $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-        $('adjustCanvas').classList.toggle('box-mode', mode.startsWith('box'));
-        const tips = {
-            wand: '點擊圖片上殘留的背景即可去除（會連同相連的相似顏色一起去）。',
-            restore: '點擊被誤去除的地方，可以把相連的相似顏色找回來。',
-            boxRemove: '用手指或滑鼠拖曳出矩形，範圍內全部去除。',
-            boxRestore: '用手指或滑鼠拖曳出矩形，範圍內全部還原。'
-        };
-        setHint(tips[mode]);
-    }
-
-    function zoomAdjust(f) {
-        adjZoom = clamp(adjZoom * f, 1, 8);
-        renderAdjust();
-    }
-
-    function initAdjustCanvas() {
-        const cv = $('adjustCanvas'), sel = $('adjustSel'), inner = $('adjustInner');
-        let start = null, moved = false, pid = null;
-        const isBox = () => adjustMode.startsWith('box');
-        const toImg = (cx, cy) => {
-            const b = boxes[selected];
-            const r = cv.getBoundingClientRect();
-            return { x: b.l + Math.floor((cx - r.left) / r.width * (b.r - b.l)), y: b.t + Math.floor((cy - r.top) / r.height * (b.b - b.t)) };
-        };
-        const updateSel = (cx, cy) => {
-            const r = inner.getBoundingClientRect();
-            const x1 = Math.min(start.x, cx) - r.left, x2 = Math.max(start.x, cx) - r.left;
-            const y1 = Math.min(start.y, cy) - r.top, y2 = Math.max(start.y, cy) - r.top;
-            sel.style.left = x1 + 'px'; sel.style.top = y1 + 'px';
-            sel.style.width = (x2 - x1) + 'px'; sel.style.height = (y2 - y1) + 'px';
-        };
-        cv.addEventListener('pointerdown', (e) => {
-            if (!boxes[selected] || !origData) return;
-            start = { x: e.clientX, y: e.clientY }; moved = false; pid = e.pointerId;
-            try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-            if (isBox()) { e.preventDefault(); sel.style.display = 'block'; updateSel(e.clientX, e.clientY); }
-        });
-        cv.addEventListener('pointermove', (e) => {
-            if (!start || e.pointerId !== pid) return;
-            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true;
-            if (isBox()) updateSel(e.clientX, e.clientY);
-        });
-        cv.addEventListener('pointerup', (e) => {
-            if (!start || e.pointerId !== pid) return;
-            const s = start; start = null; sel.style.display = 'none';
-            if (isBox()) {
-                if (moved) { const a = toImg(s.x, s.y), c = toImg(e.clientX, e.clientY); boxApply(a.x, a.y, c.x, c.y, adjustMode); }
-            } else if (!moved) {
-                const p = toImg(e.clientX, e.clientY);
-                wandAt(p.x, p.y, adjustMode === 'restore' ? 'restore' : 'remove');
-            }
-        });
-        cv.addEventListener('pointercancel', () => { start = null; sel.style.display = 'none'; });
     }
 
     function runDetection(resetManual) {
@@ -1142,13 +1084,12 @@
             label.style.background = color;
             label.textContent = pad2(i + 1) + (b.manual ? '✎' : '');
             div.appendChild(label);
-            div.addEventListener('click', () => selectSticker(i));
+            div.addEventListener('click', () => openBoxEditor(i));
             boxLayer.appendChild(div);
         });
     }
 
     function selectSticker(i) {
-        if (i !== selected) adjZoom = 1;
         selected = clamp(i, 0, TOTAL_CELLS - 1);
         renderOverlay();
         renderAdjust();
@@ -1174,27 +1115,350 @@
         refreshSelected();
     }
 
-    function moveBox(dx, dy) {
-        const b = boxes[selected]; if (!b) return;
-        const w = b.r - b.l, h = b.b - b.t;
-        b.l = clamp(b.l + dx, 0, imgW - w); b.r = b.l + w;
-        b.t = clamp(b.t + dy, 0, imgH - h); b.b = b.t + h;
-        b.manual = true;
-        refreshSelected();
+    function renderAdjust() { if (beOpen) { beUpdateUI(); beInvalidate(); } }
+
+    // =====================================================================
+    // 全螢幕調整畫面：上半部是圖片，下半部是操作區，兩邊都不用捲動
+    // =====================================================================
+    let beOpen = false, beTab = 'range', beEdge = 'top', beStep = 1, beShowOrig = false, beReady = false;
+    let cam = { cx: 0, cy: 0, s: 1 };            // 鏡頭：畫面中心對應的圖片座標、放大倍率
+    let beGeom = { cw: 0, ch: 0, dpr: 1 };
+    const bePtrs = new Map();
+    let beGesture = null, bePinch = null, beSel = null, beRaf = 0;
+    const EDGE_NAMES = { top: '上邊', bottom: '下邊', left: '左邊', right: '右邊' };
+    const EDGE_ARROWS = { top: ['▼', '▲'], bottom: ['▲', '▼'], left: ['▶', '◀'], right: ['◀', '▶'] };   // [內縮, 外擴]
+    const MODE_INFO = {
+        view:       { banner: '', hint: '🖐 檢視模式：可以放心縮放、拖曳畫面，不會改到圖片。要去背請先選上面的工具。' },
+        wand:       { banner: '🪄 點擊去背中：點圖片上「還看得到」的地方會被去除', hint: '點圖片上殘留的背景，只會去除被點到、相連且顏色相近的那一塊，外圍已經透明的部分不會被動到。拖曳可移動畫面。' },
+        restore:    { banner: '↩ 點擊還原中：點透明的地方會找回來', hint: '點被誤去除、已經變透明的地方，會找回相連且顏色相近的那一塊。' },
+        boxRemove:  { banner: '▭ 框選去背中：拖曳畫出矩形，範圍內會被去除', hint: '用手指拖曳出矩形，範圍內全部去除。兩指可以縮放、移動畫面。' },
+        boxRestore: { banner: '▭ 框選還原中：拖曳畫出矩形，範圍內會被找回', hint: '用手指拖曳出矩形，範圍內全部還原。兩指可以縮放、移動畫面。' }
+    };
+    const clampS = (v) => Math.max(0.05, Math.min(60, v));
+
+    function openBoxEditor(i) {
+        if (!origData || !boxes.length) return;
+        selectSticker(i);
+        setupBoxEditor();
+        document.getElementById('boxEditor').style.display = 'flex';
+        beOpen = true;
+        beEdge = 'top'; beShowOrig = false; adjustMode = 'view';
+        document.getElementById('beOrigBtn').textContent = '去背';
+        beSwitchTab('range');
     }
 
-    function renderAdjust() {
+    function closeBoxEditor() {
+        beOpen = false; beGesture = null; bePinch = null; beSel = null; bePtrs.clear();
+        adjustMode = 'view';
+        document.getElementById('boxEditor').style.display = 'none';
+        renderOverlay(); drawPreview(); updateAllThumbs();
+    }
+
+    function beGo(d) {
+        selectSticker((selected + d + TOTAL_CELLS) % TOTAL_CELLS);
+        beFit();
+    }
+
+    function beRestore() { redetectOne(); beFit(); }
+
+    function beSwitchTab(tab) {
+        beTab = tab;
+        adjustMode = 'view';
+        hintLocked = false;
+        document.getElementById('bePanelRange').style.display = tab === 'range' ? 'flex' : 'none';
+        document.getElementById('bePanelCut').style.display = tab === 'cut' ? 'flex' : 'none';
+        document.getElementById('beTabRange').classList.toggle('active', tab === 'range');
+        document.getElementById('beTabCut').classList.toggle('active', tab === 'cut');
+        beUpdateUI();
+        beFit();
+    }
+
+    function beSetMode(mode) {
+        adjustMode = mode;
+        beUpdateUI();
+        beInvalidate();
+    }
+
+    function beToggleOrig() {
+        beShowOrig = !beShowOrig;
+        document.getElementById('beOrigBtn').textContent = beShowOrig ? '原圖' : '去背';
+        beInvalidate();
+    }
+
+    function beLayout() {
+        const stage = document.getElementById('beStage'), cv = document.getElementById('beCanvas');
+        const cw = stage.clientWidth, ch = stage.clientHeight;
+        if (!cw || !ch) return null;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+        if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+        beGeom = { cw, ch, dpr };
+        return beGeom;
+    }
+
+    // 讓目前這張的框剛好放進畫面（範圍分頁多留一圈空白，去背分頁幾乎填滿）
+    function beFit() {
         const b = boxes[selected]; if (!b) return;
-        $('selLabel').textContent = `第 ${pad2(selected + 1)} 張${b.manual ? '（已手動調整）' : ''}`;
-        const w = b.r - b.l, h = b.b - b.t;
-        $('boxSizeText').textContent = `${w} × ${h} px　位置 (${b.l}, ${b.t})`;
-        drawCrop(selected, $('adjustCanvas'));
-        // 以「完整放進視窗」為基準，再乘上放大倍率
-        const holder = $('adjustPreview');
-        const cw = Math.max(120, holder.clientWidth - 20);
-        const baseW = Math.min(cw, 340 * w / h);
-        $('adjustInner').style.width = (baseW * adjZoom) + 'px';
-        $('adjZoomLabel').textContent = Math.round(adjZoom * 100) + '%';
+        const g = beLayout(); if (!g) return;
+        const bw = b.r - b.l, bh = b.b - b.t;
+        const m = beTab === 'range' ? Math.max(24, Math.max(bw, bh) * 0.35) : Math.max(6, Math.max(bw, bh) * 0.04);
+        cam.s = clampS(Math.min(g.cw / (bw + m * 2), g.ch / (bh + m * 2)));
+        cam.cx = (b.l + b.r) / 2; cam.cy = (b.t + b.b) / 2;
+        beInvalidate();
+    }
+
+    function bePanBy(dx, dy) {
+        cam.cx = clamp(cam.cx - dx / cam.s, 0, imgW);
+        cam.cy = clamp(cam.cy - dy / cam.s, 0, imgH);
+    }
+    function beZoomAt(f, px, py) {
+        const g = beGeom;
+        const ix = cam.cx + (px - g.cw / 2) / cam.s, iy = cam.cy + (py - g.ch / 2) / cam.s;
+        const ns = clampS(cam.s * f);
+        cam.cx = clamp(ix - (px - g.cw / 2) / ns, 0, imgW);
+        cam.cy = clamp(iy - (py - g.ch / 2) / ns, 0, imgH);
+        cam.s = ns;
+    }
+    function beZoomBtn(f) { if (!beLayout()) return; beZoomAt(f, beGeom.cw / 2, beGeom.ch / 2); beInvalidate(); }
+
+    const beScreenX = (x) => beGeom.cw / 2 + (x - cam.cx) * cam.s;
+    const beScreenY = (y) => beGeom.ch / 2 + (y - cam.cy) * cam.s;
+    const beImgX = (px) => cam.cx + (px - beGeom.cw / 2) / cam.s;
+    const beImgY = (py) => cam.cy + (py - beGeom.ch / 2) / cam.s;
+
+    function beInvalidate() {
+        if (!beOpen || beRaf) return;
+        beRaf = requestAnimationFrame(beDraw);
+    }
+
+    function beDraw() {
+        beRaf = 0;
+        if (!beOpen) return;
+        const g = beLayout(), b = boxes[selected];
+        if (!g || !b) return;
+        const c = document.getElementById('beCanvas').getContext('2d');
+        const s = cam.s;
+        c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+        c.clearRect(0, 0, g.cw, g.ch);
+
+        // 圖片（只畫畫面看得到的那一塊）
+        const src = beShowOrig ? origCanvas : keyedCanvas;
+        const sx0 = clamp(beImgX(0), 0, imgW), sy0 = clamp(beImgY(0), 0, imgH);
+        const sx1 = clamp(beImgX(g.cw), 0, imgW), sy1 = clamp(beImgY(g.ch), 0, imgH);
+        if (sx1 > sx0 && sy1 > sy0) {
+            c.imageSmoothingEnabled = s < 2;
+            c.drawImage(src, sx0, sy0, sx1 - sx0, sy1 - sy0, beScreenX(sx0), beScreenY(sy0), (sx1 - sx0) * s, (sy1 - sy0) * s);
+        }
+
+        const L = beScreenX(b.l), T = beScreenY(b.t), R = beScreenX(b.r), B = beScreenY(b.b);
+
+        // 範圍分頁：其他貼圖的框用淡淡的線標出來，避免框到旁邊的貼圖
+        if (beTab === 'range') {
+            c.lineWidth = 1; c.setLineDash([4, 4]);
+            boxes.forEach((o, i) => {
+                if (i === selected) return;
+                c.strokeStyle = 'rgba(255,255,255,0.35)';
+                c.strokeRect(beScreenX(o.l), beScreenY(o.t), (o.r - o.l) * s, (o.b - o.t) * s);
+            });
+            c.setLineDash([]);
+        }
+
+        // 框外變暗
+        c.fillStyle = beTab === 'range' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.4)';
+        c.beginPath(); c.rect(0, 0, g.cw, g.ch); c.rect(L, T, R - L, B - T); c.fill('evenodd');
+
+        c.strokeStyle = '#FF2E93'; c.lineWidth = 2; c.strokeRect(L, T, R - L, B - T);
+
+        // 範圍分頁：四條邊的把手（目前選取的邊是黃色）
+        if (beTab === 'range') {
+            const bar = (edge, cx, cy, horizontal) => {
+                const len = Math.max(20, Math.min(54, (horizontal ? R - L : B - T) * 0.6));
+                const w = horizontal ? len : 10, h = horizontal ? 10 : len;
+                c.fillStyle = beEdge === edge ? '#FACC15' : '#FFFFFF';
+                c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 1;
+                c.fillRect(cx - w / 2, cy - h / 2, w, h); c.strokeRect(cx - w / 2, cy - h / 2, w, h);
+            };
+            bar('top', clamp((L + R) / 2, 30, g.cw - 30), T, true);
+            bar('bottom', clamp((L + R) / 2, 30, g.cw - 30), B, true);
+            bar('left', L, clamp((T + B) / 2, 30, g.ch - 30), false);
+            bar('right', R, clamp((T + B) / 2, 30, g.ch - 30), false);
+        }
+
+        // 去背分頁：框選中的矩形
+        if (beSel) {
+            const x = Math.min(beSel.x0, beSel.x1), y = Math.min(beSel.y0, beSel.y1);
+            const w = Math.abs(beSel.x1 - beSel.x0), h = Math.abs(beSel.y1 - beSel.y0);
+            c.fillStyle = 'rgba(255,46,147,0.22)'; c.fillRect(x, y, w, h);
+            c.strokeStyle = '#FF2E93'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(x, y, w, h); c.setLineDash([]);
+        }
+    }
+
+    function beUpdateUI() {
+        const b = boxes[selected]; if (!b) return;
+        document.getElementById('beTitle').textContent = `調整第 ${pad2(selected + 1)} 張${b.manual ? '（已手動調整）' : ''}`;
+        document.getElementById('beSize').textContent = `${b.r - b.l} × ${b.b - b.t} px`;
+        document.querySelectorAll('#beEdges button').forEach(x => x.classList.toggle('active', x.dataset.edge === beEdge));
+        document.querySelectorAll('#beSteps button').forEach(x => x.classList.toggle('active', parseInt(x.dataset.step) === beStep));
+        const [shrink, grow] = EDGE_ARROWS[beEdge];
+        document.getElementById('beShrink').textContent = `${shrink} ${EDGE_NAMES[beEdge]}內縮`;
+        document.getElementById('beGrow').textContent = `${grow} ${EDGE_NAMES[beEdge]}外擴`;
+        document.querySelectorAll('#beModes button').forEach(x => x.classList.toggle('active', x.dataset.mode === adjustMode));
+        const banner = document.getElementById('beBanner');
+        const info = MODE_INFO[adjustMode];
+        banner.style.display = (beTab === 'cut' && info.banner) ? 'block' : 'none';
+        banner.textContent = info.banner;
+        if (beTab === 'cut' && !hintLocked) document.getElementById('beHint').textContent = info.hint;
+    }
+    let hintLocked = false;   // 做完動作後，先顯示「做了什麼」的提示，直到切換模式
+
+    // 找出手指碰到的邊（靠近角落時，同時抓住橫向與縱向兩條邊）
+    function beHit(px, py) {
+        const b = boxes[selected]; if (!b) return [];
+        const L = beScreenX(b.l), R = beScreenX(b.r), T = beScreenY(b.t), B = beScreenY(b.b), tol = 34;
+        const inX = px >= L - tol && px <= R + tol, inY = py >= T - tol && py <= B + tol;
+        const cand = [];
+        if (inX && Math.abs(py - T) < tol) cand.push({ e: 'top', d: Math.abs(py - T) });
+        if (inX && Math.abs(py - B) < tol) cand.push({ e: 'bottom', d: Math.abs(py - B) });
+        if (inY && Math.abs(px - L) < tol) cand.push({ e: 'left', d: Math.abs(px - L) });
+        if (inY && Math.abs(px - R) < tol) cand.push({ e: 'right', d: Math.abs(px - R) });
+        const pick = (names) => cand.filter(c => names.includes(c.e)).sort((a, z) => a.d - z.d)[0];
+        return [pick(['top', 'bottom']), pick(['left', 'right'])].filter(Boolean).map(c => c.e);
+    }
+
+    function setupBoxEditor() {
+        if (beReady) return;
+        beReady = true;
+        const cv = document.getElementById('beCanvas');
+        const local = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+        const startGesture = (p) => {
+            if (beTab === 'range') {
+                const edges = beHit(p.x, p.y);
+                if (edges.length) {
+                    const b = boxes[selected];
+                    beGesture = { type: 'edge', edges, sx: p.x, sy: p.y, start: { l: b.l, t: b.t, r: b.r, b: b.b } };
+                    beEdge = edges[0]; beUpdateUI(); beInvalidate();
+                } else beGesture = { type: 'pan', lx: p.x, ly: p.y };
+            } else if (adjustMode === 'view') {
+                beGesture = { type: 'pan', lx: p.x, ly: p.y };
+            } else if (adjustMode === 'wand' || adjustMode === 'restore') {
+                beGesture = { type: 'tap', sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false };   // 點一下才動作；拖曳則是移動畫面
+            } else {
+                beGesture = { type: 'sel', sx: p.x, sy: p.y };
+                beSel = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+            }
+        };
+
+        cv.addEventListener('pointerdown', (e) => {
+            if (!beOpen) return;
+            e.preventDefault();
+            try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+            const p = local(e);
+            bePtrs.set(e.pointerId, p);
+            if (!beLayout()) return;
+            if (bePtrs.size === 2) {                                    // 兩指：縮放 / 移動畫面（優先於任何工具）
+                beGesture = null; beSel = null;
+                const [a, z] = [...bePtrs.values()];
+                bePinch = { dist: Math.hypot(a.x - z.x, a.y - z.y) || 1, mx: (a.x + z.x) / 2, my: (a.y + z.y) / 2 };
+                beInvalidate();
+                return;
+            }
+            if (bePtrs.size === 1) startGesture(p);
+        });
+
+        cv.addEventListener('pointermove', (e) => {
+            if (!bePtrs.has(e.pointerId)) return;
+            const p = local(e);
+            bePtrs.set(e.pointerId, p);
+
+            if (bePinch && bePtrs.size >= 2) {
+                const [a, z] = [...bePtrs.values()];
+                const dist = Math.hypot(a.x - z.x, a.y - z.y) || 1, mx = (a.x + z.x) / 2, my = (a.y + z.y) / 2;
+                bePanBy(mx - bePinch.mx, my - bePinch.my);
+                beZoomAt(dist / bePinch.dist, mx, my);
+                bePinch = { dist, mx, my };
+                beInvalidate();
+                return;
+            }
+            if (!beGesture) return;
+            const gs = beGesture;
+            if (gs.type === 'edge') {
+                const b = boxes[selected], st = gs.start;
+                const dx = (p.x - gs.sx) / cam.s, dy = (p.y - gs.sy) / cam.s;   // 相對移動量：手指不必壓在邊上
+                gs.edges.forEach(edge => {
+                    if (edge === 'top')    b.t = clamp(Math.round(st.t + dy), 0, b.b - MIN_BOX);
+                    if (edge === 'bottom') b.b = clamp(Math.round(st.b + dy), b.t + MIN_BOX, imgH);
+                    if (edge === 'left')   b.l = clamp(Math.round(st.l + dx), 0, b.r - MIN_BOX);
+                    if (edge === 'right')  b.r = clamp(Math.round(st.r + dx), b.l + MIN_BOX, imgW);
+                });
+                b.manual = true;
+                refreshSelected();
+            } else if (gs.type === 'pan') {
+                bePanBy(p.x - gs.lx, p.y - gs.ly); gs.lx = p.x; gs.ly = p.y; beInvalidate();
+            } else if (gs.type === 'tap') {
+                if (Math.hypot(p.x - gs.sx, p.y - gs.sy) > 10) gs.moved = true;
+                if (gs.moved) { bePanBy(p.x - gs.lx, p.y - gs.ly); beInvalidate(); }
+                gs.lx = p.x; gs.ly = p.y;
+            } else if (gs.type === 'sel') {
+                beSel = { x0: gs.sx, y0: gs.sy, x1: p.x, y1: p.y };
+                beInvalidate();
+            }
+        });
+
+        const endPtr = (e) => {
+            if (!bePtrs.has(e.pointerId)) return;
+            const p = local(e);
+            bePtrs.delete(e.pointerId);
+            if (bePinch && bePtrs.size < 2) bePinch = null;
+            if (bePtrs.size === 0) {
+                const gs = beGesture;
+                beGesture = null;
+                const ok = e.type === 'pointerup';
+                if (gs && ok) {
+                    hintLocked = false;
+                    if (gs.type === 'tap' && !gs.moved) {
+                        hintLocked = true;
+                        wandAt(Math.floor(beImgX(p.x)), Math.floor(beImgY(p.y)), adjustMode === 'restore' ? 'restore' : 'remove');
+                    } else if (gs.type === 'sel' && beSel && Math.abs(beSel.x1 - beSel.x0) > 8 && Math.abs(beSel.y1 - beSel.y0) > 8) {
+                        hintLocked = true;
+                        boxApply(Math.floor(beImgX(Math.min(beSel.x0, beSel.x1))), Math.floor(beImgY(Math.min(beSel.y0, beSel.y1))),
+                                 Math.ceil(beImgX(Math.max(beSel.x0, beSel.x1))), Math.ceil(beImgY(Math.max(beSel.y0, beSel.y1))), adjustMode);
+                    }
+                }
+                beSel = null;
+                beInvalidate();
+            }
+        };
+        cv.addEventListener('pointerup', endPtr);
+        cv.addEventListener('pointercancel', endPtr);
+
+        // 電腦版：滑鼠滾輪縮放
+        cv.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (!beLayout()) return;
+            const r = cv.getBoundingClientRect();
+            beZoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
+            beInvalidate();
+        }, { passive: false });
+
+        // 選擇要微調的邊 / 每次移動的像素
+        document.querySelectorAll('#beEdges button').forEach(btn => btn.addEventListener('click', () => { beEdge = btn.dataset.edge; beUpdateUI(); beInvalidate(); }));
+        document.querySelectorAll('#beSteps button').forEach(btn => btn.addEventListener('click', () => { beStep = parseInt(btn.dataset.step); beUpdateUI(); }));
+
+        // 去背工具模式（預設是「檢視」，不會誤點到）
+        document.querySelectorAll('#beModes button').forEach(btn => btn.addEventListener('click', () => { hintLocked = false; beSetMode(btn.dataset.mode); }));
+
+        // 內縮 / 外擴：按住可連續調整
+        document.querySelectorAll('#beNudge button').forEach(btn => {
+            let delayTimer = null, repeatTimer = null;
+            const fire = () => adjustEdge(beEdge, parseInt(btn.dataset.dir) * beStep);
+            const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
+            btn.addEventListener('pointerdown', (e) => { e.preventDefault(); fire(); delayTimer = setTimeout(() => { repeatTimer = setInterval(fire, 70); }, 350); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        });
+
+        window.addEventListener('resize', () => { if (beOpen) beFit(); });
     }
 
     // ---------- 輸出 ----------
@@ -1226,7 +1490,7 @@
             dl.onclick = () => downloadOne(i);
             const ed = document.createElement('button');
             ed.className = 'btn btn-outline btn-sm'; ed.textContent = '✏️ 微調';
-            ed.onclick = () => { selectSticker(i); $('adjustSection').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+            ed.onclick = () => openBoxEditor(i);
             row.appendChild(dl); row.appendChild(ed);
             card.appendChild(canvas); card.appendChild(title); card.appendChild(row);
             stickerGrid.appendChild(card);
@@ -1295,7 +1559,7 @@
         if (pickMode) toggleEyedropper();
         fileInput.value = '';
         $('imageInfoBox').style.display = 'none';
-        ['previewSection', 'adjustSection', 'resultSection'].forEach(id => $(id).style.display = 'none');
+        ['previewSection', 'resultSection'].forEach(id => $(id).style.display = 'none');
         alertBox.style.display = 'none';
         $('step2-indicator').classList.remove('active');
         $('step3-indicator').classList.remove('active');
