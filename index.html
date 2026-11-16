@@ -484,7 +484,7 @@
 
     // 去背：從圖片四周往內做漫水填充，找出與「去背顏色」相近且相連的背景。
     // 回傳 mask：255 = 完全去除、0 = 完全保留、中間值 = 邊緣半透明
-    function computeKeyMask(data, w, h, color, tol, expandPx) {
+    function computeKeyMask(data, w, h, color, tol, expandPx, alphaOnly) {
         const total = w * h;
         const inner = tol * 0.7;
         const innerSq = inner * inner;
@@ -698,12 +698,16 @@
         });
         useAlpha = false;
         // 去背設定
-        $('keyColor').addEventListener('input', () => { $('keyHex').value = $('keyColor').value.toUpperCase(); scheduleRecompute(); });
-        $('keyHex').addEventListener('input', () => {
-            let v = $('keyHex').value.trim();
-            if (v && v[0] !== '#') v = '#' + v;
-            if (/^#[0-9a-f]{6}$/i.test(v)) { $('keyColor').value = v.toLowerCase(); scheduleRecompute(); }
-        });
+        $('keyColor').addEventListener('input', () => {
+    useAlpha = false;
+    $('keyHex').value = $('keyColor').value.toUpperCase();
+    scheduleRecompute();
+});
+$('keyHex').addEventListener('input', () => {
+    let v = $('keyHex').value.trim();
+    if (v && v[0] !== '#') v = '#' + v;
+    if (/^#[0-9a-f]{6}$/i.test(v)) { useAlpha = false; $('keyColor').value = v.toLowerCase(); scheduleRecompute(); }
+});
         $('tolRange').addEventListener('input', () => { $('tolVal').textContent = $('tolRange').value; scheduleRecompute(); });
         $('expandPx').addEventListener('input', scheduleRecompute);
         $('padPx').addEventListener('input', () => scheduleRecompute(true));
