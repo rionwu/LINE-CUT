@@ -163,7 +163,7 @@
         .be-foot button.primary { background: #00B900; border-color: #00B900; color: #fff; }
 
         /* ===== 結果卡片 ===== */
-        .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
+        .sticker-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 15px; margin-top: 15px; }
         .sticker-card { background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: all 0.2s ease; }
         .sticker-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); border-color: var(--accent-purple); }
         .sticker-card.selected { border-color: #FF2E93; box-shadow: 0 0 0 2px rgba(255,46,147,.25); }
@@ -273,7 +273,7 @@
             </div>
             <div class="key-row">
                 <span>強制多去除</span>
-                <input type="number" id="expandPx" min="0" max="20" value="2">
+                <input type="number" id="expandPx" min="0" max="20" value="1">
                 <span>像素</span>
                 <span class="key-hint">（比選擇的顏色範圍再往主體內縮 N 像素）</span>
             </div>
@@ -283,6 +283,14 @@
                 <span>像素</span>
                 <span class="key-hint">（框選時在貼圖四周多留的邊）</span>
             </div>
+            <div class="key-row">
+    <span>切割數量</span>
+    <input type="number" id="rowsInput" min="1" max="10" value="4">
+    <span>列 ×</span>
+    <input type="number" id="colsInput" min="1" max="10" value="4">
+    <span>欄</span>
+    <span class="key-hint">（預設 4×4，修改後會自動重新偵測）</span>
+</div>
             <div class="key-row">
                 <span>預覽</span>
                 <div class="seg">
@@ -438,7 +446,7 @@
     // =====================================================================
     // ==== PURE START：純運算函式（不依賴畫面，可單獨測試）
     // =====================================================================
-    const ROWS = 4, COLS = 4, TOTAL_CELLS = 16;
+    let ROWS = 4, COLS = 4, TOTAL_CELLS = 16;
     const NOISE = 3;        // 少於這個像素數的行/列視為雜訊
     const MIN_BOX = 8;      // 偵測框最小邊長
 
@@ -482,11 +490,12 @@
         const innerSq = inner * inner;
         const tR = color.r, tG = color.g, tB = color.b;
         const distSq = (p) => {
-            const i = p * 4;
-            const dr = data[i] - tR, dg = data[i + 1] - tG, db = data[i + 2] - tB;
-            return dr * dr + dg * dg + db * db;
-        };
-
+        const i = p * 4;
+        if (data[i + 3] < 128) return 0;          // 本來就透明 → 視為背景
+        if (alphaOnly) return 1e9;                // 只看透明度：其他像素一律保留
+        const dr = data[i] - tR, dg = data[i + 1] - tG, db = data[i + 2] - tB;
+        return dr * dr + dg * dg + db * db;
+    };
         const mask = new Uint8Array(total);
         const visited = new Uint8Array(total);
         const stack = new Int32Array(total);
@@ -547,7 +556,7 @@
         const step = (end - start) / segments;
         for (let i = 1; i < segments; i++) {
             const expected = Math.round(start + step * i);
-            const half = Math.floor(step * 0.35);
+            const half = Math.floor(step * 0.45);
             const a = Math.max(start + 1, expected - half);
             const b = Math.min(end - 1, expected + half);
             if (a > b) { bounds.push(expected); continue; }
@@ -658,6 +667,7 @@
     let baseMask = null;                         // 自動去背的結果
     let ovr = null;                              // 個別修改：0 = 無、1 = 強制去除、2 = 強制保留
     let lastKeyColor = { r: 0, g: 255, b: 0 };
+    let useAlpha = false;   // true = 圖片本身有透明背景，只用透明度去背
     let undoStack = [];
     let adjustMode = 'view';   // view = 檢視（預設，不會改到圖片）
 
@@ -686,7 +696,7 @@
             e.preventDefault(); dropZone.classList.remove('dragover');
             if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
         });
-
+        useAlpha = false;
         // 去背設定
         $('keyColor').addEventListener('input', () => { $('keyHex').value = $('keyColor').value.toUpperCase(); scheduleRecompute(); });
         $('keyHex').addEventListener('input', () => {
@@ -702,6 +712,8 @@
         previewCanvas.addEventListener('click', onPreviewClick);
 
         setupBoxEditor();
+        $('rowsInput').addEventListener('change', applyGrid);
+$('colsInput').addEventListener('change', applyGrid);
     }
 
     function handleFile(file) {
@@ -773,6 +785,8 @@
     function autoPickBackground(rerun) {
         if (!origData) return;
         const pts = [[0, 0], [imgW - 1, 0], [0, imgH - 1], [imgW - 1, imgH - 1]];
+        useAlpha = pts.every(([x, y]) => origData.data[(y * imgW + x) * 4 + 3] < 128);
+if (useAlpha) statusLine.textContent = '🔍 偵測到透明背景，已改用透明度去背';
         const cols = pts.map(([x, y]) => avgColorAt(x, y, 3));
         const dist = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
         let best = cols[0], bestScore = -1;
@@ -807,6 +821,7 @@
         const py = Math.floor((e.clientY - rect.top) / rect.height * imgH);
         if (px < 0 || py < 0 || px >= imgW || py >= imgH) return;
         const c = avgColorAt(px, py, 2);   // 取 5×5 平均，避免壓縮雜訊
+        useAlpha = false;
         setKeyColor(c);
         toggleEyedropper();
         statusLine.textContent = `✅ 已取色 ${$('keyHex').value}`;
@@ -829,7 +844,7 @@
                 const tol = parseInt($('tolRange').value);
                 const expand = clamp(parseInt($('expandPx').value) || 0, 0, 20);
                 lastKeyColor = color;
-                baseMask = computeKeyMask(origData.data, imgW, imgH, color, tol, expand);
+                baseMask = computeKeyMask(origData.data, imgW, imgH, color, tol, expand, useAlpha);
                 currentMask = new Uint8Array(baseMask);
                 applyOverridesAll();
                 renderKeyedRegion(0, 0, imgW, imgH);
@@ -1508,9 +1523,9 @@
     }
 
     async function downloadOne(i) {
-        const blob = await cropToBlob(i);
-        triggerDownload(blob, `LINE貼圖_${pad2(i + 1)}.png`);
-    }
+    const blob = await cropToBlob(i);
+    await saveFile(blob, `LINE貼圖_${pad2(i + 1)}.png`);
+}
 
     function triggerDownload(blob, name) {
         const url = URL.createObjectURL(blob);
@@ -1519,40 +1534,95 @@
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-    async function downloadAllZip() {
-        if (!boxes.length) { showAlert('⚠️ 請先上傳圖片'); return; }
-        const progressBox = $('progressBox'), progressText = $('progressText'), progressBarFill = $('progressBarFill');
-        try {
-            progressBox.style.display = 'block';
-            progressBarFill.style.width = '0%';
-            progressText.textContent = '正在製作 ZIP... (0%)';
-
-            const zip = new JSZip();
-            for (let i = 0; i < TOTAL_CELLS; i++) {
-                const blob = await cropToBlob(i);
-                zip.file(`LINE貼圖_${pad2(i + 1)}.png`, blob);
-                const p = Math.floor((i + 1) / TOTAL_CELLS * 40);
-                progressBarFill.style.width = p + '%';
-                progressText.textContent = `正在處理貼圖... (${p}%)`;
-            }
-
-            const content = await zip.generateAsync({ type: 'blob' }, (m) => {
-                const percent = 40 + Math.floor(m.percent * 0.6);
-                progressBarFill.style.width = percent + '%';
-                progressText.textContent = `正在製作 ZIP... (${percent}%)`;
-            });
-
-            triggerDownload(content, 'LINE貼圖_16張.zip');
-            progressText.textContent = '🎉 完成！16 張 LINE 貼圖已打包完成！';
-            setTimeout(() => { progressBox.style.display = 'none'; }, 3000);
-        } catch (err) {
-            console.error(err);
-            showAlert('❌ ZIP 製作失敗，請再試一次');
-            progressBox.style.display = 'none';
+// iOS:開啟系統分享面板;其他裝置或不支援時:一般下載
+async function saveFile(blob, name) {
+    if (isIOS && navigator.canShare) {
+        const file = new File([blob], name, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); return; }
+            catch (e) { if (e.name === 'AbortError') return; }
         }
     }
+    triggerDownload(blob, name);
+}
 
+    async function downloadAllZip() {
+    if (!boxes.length) { showAlert('⚠️ 請先上傳圖片'); return; }
+    const progressBox = $('progressBox'), progressText = $('progressText'), progressBarFill = $('progressBarFill');
+    try {
+        progressBox.style.display = 'block';
+        progressBarFill.style.width = '0%';
+        progressText.textContent = '正在製作 ZIP... (0%)';
+
+        const zip = new JSZip();
+        const pngFiles = [];                                   // ← 新增:收集 PNG 檔給 iOS 相簿用
+        for (let i = 0; i < TOTAL_CELLS; i++) {
+            const blob = await cropToBlob(i);
+            zip.file(`LINE貼圖_${pad2(i + 1)}.png`, blob);
+            pngFiles.push(new File([blob], `LINE貼圖_${pad2(i + 1)}.png`, { type: 'image/png' }));   // ← 新增
+            const p = Math.floor((i + 1) / TOTAL_CELLS * 40);
+            progressBarFill.style.width = p + '%';
+            progressText.textContent = `正在處理貼圖... (${p}%)`;
+        }
+
+        const content = await zip.generateAsync({ type: 'blob' }, (m) => {
+            const percent = 40 + Math.floor(m.percent * 0.6);
+            progressBarFill.style.width = percent + '%';
+            progressText.textContent = `正在製作 ZIP... (${percent}%)`;
+        });
+
+        const zipName = `LINE貼圖_${TOTAL_CELLS}張.zip`;
+
+        // ===== iOS:讓使用者再點一次按鈕,才能呼叫分享面板 =====
+        if (isIOS && navigator.canShare) {
+            progressBarFill.style.width = '100%';
+            progressText.textContent = '✅ 已打包完成,請點下方按鈕選擇儲存位置';
+            const mk = (label, fn) => {
+                const b = document.createElement('button');
+                b.className = 'btn'; b.style.marginTop = '10px'; b.style.width = '100%';
+                b.textContent = label; b.onclick = fn;
+                progressText.appendChild(b);
+            };
+            mk('📂 儲存 ZIP(選擇檔案位置)', () => saveFile(content, zipName));
+            mk('🖼️ 全部 PNG 存到相簿', async () => {
+                try { await navigator.share({ files: pngFiles }); } catch (e) {}
+            });
+            return;
+        }
+
+        // ===== 其他裝置:照舊直接下載 =====
+        triggerDownload(content, zipName);
+        progressText.textContent = `🎉 完成!${TOTAL_CELLS} 張 LINE 貼圖已打包完成!`;
+        setTimeout(() => { progressBox.style.display = 'none'; }, 3000);
+    } catch (err) {
+        console.error(err);
+        showAlert('❌ ZIP 製作失敗,請再試一次');
+        progressBox.style.display = 'none';
+    }
+}
+    function updateGridTexts() {
+    const n = TOTAL_CELLS;
+    document.querySelector('header h1').textContent = `🎨 LINE ${n} 張貼圖自動切割器`;
+    $('step3-indicator').textContent = `STEP 3 📦 下載 ${n} 張 ZIP`;
+    document.querySelector('#uploadSection .card-title').textContent = `① 上傳 ${COLS}×${ROWS} 貼圖總圖`;
+    document.querySelector('#resultSection .card-title').textContent = `③ ${n} 張獨立貼圖結果`;
+    document.querySelector('#resultSection .btn-large').textContent = `⚡ 一鍵下載 ${n} 張 ZIP 打包檔`;
+    stickerGrid.style.setProperty('--cols', COLS);
+}
+
+function applyGrid() {
+    const r = clamp(parseInt($('rowsInput').value) || 4, 1, 10);
+    const c = clamp(parseInt($('colsInput').value) || 4, 1, 10);
+    $('rowsInput').value = r; $('colsInput').value = c;
+    if (r === ROWS && c === COLS) return;
+    ROWS = r; COLS = c; TOTAL_CELLS = r * c;
+    selected = 0; boxes = []; autoBoxes = [];
+    updateGridTexts();
+    if (origData) { buildCards(); recompute(true, true); }
+}
     function resetApp() {
         origCanvas = origData = keyedCanvas = currentMask = baseMask = ovr = null; undoStack = [];
         boxes = []; autoBoxes = []; selected = 0;
