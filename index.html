@@ -7,11 +7,8 @@
 
     <!-- Open Graph 社交分享標籤 -->
     <meta property="og:title" content="LINE 16 張貼圖自動切割器">
-    <meta property="og:description" content="自動偵測每張貼圖的外框、支援去背與滴管取色、可手動微調！16 張貼圖自動切割與 ZIP 打包工具，圖片不傳伺服器，100% 隱私安全。">
+    <meta property="og:description" content="自動偵測每張貼圖的外框、支援去背與滴管取色、可手動微調！16 張貼圖自動切割與一鍵下載全部 PNG 工具，圖片不傳伺服器，100% 隱私安全。">
     <meta property="og:type" content="website">
-
-    <!-- 引入 JSZip CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <style>
         :root {
@@ -216,13 +213,13 @@
 <div class="container">
     <header>
         <h1>🎨 LINE 16 張貼圖自動切割器</h1>
-        <p>一張圖片 ➔ 自動框出 16 張貼圖 ➔ 去背 ➔ 一鍵下載 ZIP</p>
+        <p>一張圖片 ➔ 自動框出 16 張貼圖 ➔ 去背 ➔ 一鍵下載全部 PNG</p>
     </header>
 
     <div class="step-bar">
         <div class="step-item active" id="step1-indicator">STEP 1 📁 上傳貼圖總圖</div>
         <div class="step-item" id="step2-indicator">STEP 2 ✂️ 去背與偵測框微調</div>
-        <div class="step-item" id="step3-indicator">STEP 3 📦 下載 16 張 ZIP</div>
+        <div class="step-item" id="step3-indicator">STEP 3 📥 下載 16 張 PNG</div>
     </div>
 
     <div id="alertBox" class="alert alert-error"></div>
@@ -315,16 +312,16 @@
         <div class="sticker-grid" id="stickerGrid"></div>
 
         <div style="margin-top: 25px;">
-            <button class="btn btn-large" onclick="downloadAllZip()">⚡ 一鍵下載 16 張 ZIP 打包檔</button>
+            <button class="btn btn-large" onclick="downloadAllPng()">⚡ 一鍵下載全部 16 張 PNG</button>
             <div class="progress-box" id="progressBox">
-                <div id="progressText" style="font-weight: bold; color: var(--text-main);">正在製作 ZIP... (0%)</div>
+                <div id="progressText" style="font-weight: bold; color: var(--text-main);">正在準備 PNG 檔案... (0%)</div>
                 <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBarFill"></div></div>
             </div>
         </div>
     </div>
 
     <footer>
-        LINE 16 張貼圖自動切割工具 &copy; 本機端 Canvas/JSZip 技術驅動，免上傳、安全快速。
+        LINE 16 張貼圖自動切割工具 &copy; 本機端 Canvas 技術驅動，免上傳、安全快速。
     </footer>
 </div>
 
@@ -1553,67 +1550,96 @@ async function saveFile(blob, name) {
     triggerDownload(blob, name);
 }
 
-    async function downloadAllZip() {
+    async function downloadAllPng() {
     if (!boxes.length) { showAlert('⚠️ 請先上傳圖片'); return; }
     const progressBox = $('progressBox'), progressText = $('progressText'), progressBarFill = $('progressBarFill');
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
     try {
         progressBox.style.display = 'block';
         progressBarFill.style.width = '0%';
-        progressText.textContent = '正在製作 ZIP... (0%)';
+        progressText.textContent = '正在準備 PNG 檔案... (0%)';
 
-        const zip = new JSZip();
-        const pngFiles = [];                                   // ← 新增:收集 PNG 檔給 iOS 相簿用
+        const pngItems = [];
+        const pngFiles = [];
         for (let i = 0; i < TOTAL_CELLS; i++) {
             const blob = await cropToBlob(i);
-            zip.file(`LINE貼圖_${pad2(i + 1)}.png`, blob);
-            pngFiles.push(new File([blob], `LINE貼圖_${pad2(i + 1)}.png`, { type: 'image/png' }));   // ← 新增
-            const p = Math.floor((i + 1) / TOTAL_CELLS * 40);
+            const name = `LINE貼圖_${pad2(i + 1)}.png`;
+            pngItems.push({ blob, name });
+            pngFiles.push(new File([blob], name, { type: 'image/png' }));
+            const p = Math.floor((i + 1) / TOTAL_CELLS * 100);
             progressBarFill.style.width = p + '%';
-            progressText.textContent = `正在處理貼圖... (${p}%)`;
+            progressText.textContent = `正在準備貼圖... (${p}%)`;
         }
 
-        const content = await zip.generateAsync({ type: 'blob' }, (m) => {
-            const percent = 40 + Math.floor(m.percent * 0.6);
-            progressBarFill.style.width = percent + '%';
-            progressText.textContent = `正在製作 ZIP... (${percent}%)`;
-        });
-
-        const zipName = `LINE貼圖_${TOTAL_CELLS}張.zip`;
-
-        // ===== iOS:讓使用者再點一次按鈕,才能呼叫分享面板 =====
-        if (isIOS && navigator.canShare) {
+        // ===== 手機端 (iOS / Android) 若支援 Web Share 多檔分享：出現跟 iOS 一樣的「全部 PNG 存到相簿」按鈕 =====
+        if ((isIOS || isAndroid) && navigator.canShare && navigator.canShare({ files: pngFiles })) {
             progressBarFill.style.width = '100%';
-            progressText.textContent = '✅ 已打包完成,請點下方按鈕選擇儲存位置';
-            const mk = (label, fn) => {
-                const b = document.createElement('button');
-                b.className = 'btn'; b.style.marginTop = '10px'; b.style.width = '100%';
-                b.textContent = label; b.onclick = fn;
-                progressText.appendChild(b);
+            progressText.innerHTML = '✅ 已準備完成，請點下方按鈕一次儲存全部 PNG';
+            const btnShare = document.createElement('button');
+            btnShare.className = 'btn';
+            btnShare.style.marginTop = '12px';
+            btnShare.style.width = '100%';
+            btnShare.textContent = '🖼️ 全部 PNG 存到相簿';
+            btnShare.onclick = async () => {
+                try {
+                    await navigator.share({ files: pngFiles });
+                } catch (e) {
+                    if (e.name !== 'AbortError') {
+                        // 若 Android 系統分享限制檔案數或失敗，自動改為依序直接下載全部 PNG
+                        for (let i = 0; i < pngItems.length; i++) {
+                            triggerDownload(pngItems[i].blob, pngItems[i].name);
+                            await delay(350);
+                        }
+                    }
+                }
             };
-            mk('📂 儲存 ZIP(選擇檔案位置)', () => saveFile(content, zipName));
-            mk('🖼️ 全部 PNG 存到相簿', async () => {
-                try { await navigator.share({ files: pngFiles }); } catch (e) {}
-            });
+            progressText.appendChild(btnShare);
+
+            // Android 另外提供直接依序下載到手機「下載」資料夾的按鈕（免經過分享面板）
+            if (isAndroid) {
+                const btnDirect = document.createElement('button');
+                btnDirect.className = 'btn btn-secondary';
+                btnDirect.style.marginTop = '8px';
+                btnDirect.style.width = '100%';
+                btnDirect.textContent = '⬇️ 直接依序下載全部 PNG 到手機';
+                btnDirect.onclick = async () => {
+                    btnDirect.disabled = true;
+                    for (let i = 0; i < pngItems.length; i++) {
+                        btnDirect.textContent = `正在下載 (${i + 1}/${pngItems.length})...`;
+                        triggerDownload(pngItems[i].blob, pngItems[i].name);
+                        await delay(350);
+                    }
+                    btnDirect.textContent = `🎉 全部 ${TOTAL_CELLS} 張 PNG 已下載完成！`;
+                    btnDirect.disabled = false;
+                };
+                progressText.appendChild(btnDirect);
+            }
             return;
         }
 
-        // ===== 其他裝置:照舊直接下載 =====
-        triggerDownload(content, zipName);
-        progressText.textContent = `🎉 完成!${TOTAL_CELLS} 張 LINE 貼圖已打包完成!`;
-        setTimeout(() => { progressBox.style.display = 'none'; }, 3000);
+        // ===== 電腦版或不支援多檔 Web Share 的瀏覽器：依序自動下載全部 PNG =====
+        for (let i = 0; i < pngItems.length; i++) {
+            progressText.textContent = `正在依序下載 PNG... (${i + 1}/${TOTAL_CELLS})`;
+            triggerDownload(pngItems[i].blob, pngItems[i].name);
+            await delay(350);
+        }
+        progressText.textContent = `🎉 完成！${TOTAL_CELLS} 張 LINE 貼圖已全部下載完成！`;
+        setTimeout(() => { progressBox.style.display = 'none'; }, 3500);
     } catch (err) {
         console.error(err);
-        showAlert('❌ ZIP 製作失敗,請再試一次');
+        showAlert('❌ 圖片處理失敗，請再試一次');
         progressBox.style.display = 'none';
     }
 }
     function updateGridTexts() {
     const n = TOTAL_CELLS;
     document.querySelector('header h1').textContent = `🎨 LINE ${n} 張貼圖自動切割器`;
-    $('step3-indicator').textContent = `STEP 3 📦 下載 ${n} 張 ZIP`;
+    $('step3-indicator').textContent = `STEP 3 📥 下載 ${n} 張 PNG`;
     document.querySelector('#uploadSection .card-title').textContent = `① 上傳 ${COLS}×${ROWS} 貼圖總圖`;
     document.querySelector('#resultSection .card-title').textContent = `③ ${n} 張獨立貼圖結果`;
-    document.querySelector('#resultSection .btn-large').textContent = `⚡ 一鍵下載 ${n} 張 ZIP 打包檔`;
+    document.querySelector('#resultSection .btn-large').textContent = `⚡ 一鍵下載全部 ${n} 張 PNG`;
     stickerGrid.style.setProperty('--cols', COLS);
 }
 
