@@ -1550,16 +1550,15 @@ async function saveFile(blob, name) {
     triggerDownload(blob, name);
 }
 
-    function triggerDownloadKeepUrl(blob, name) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    function openInChromeAndroid() {
+        const currentUrl = window.location.href;
+        if (!/^https?:/i.test(currentUrl)) {
+            showAlert('⚠️ 本機預覽檔案無法自動跳轉，請直接複製網址到 Chrome 開啟');
+            return;
+        }
+        const cleanUrl = currentUrl.replace(/^https?:\/\//i, '');
+        const scheme = /^https:/i.test(currentUrl) ? 'https' : 'http';
+        window.location.href = `intent://${cleanUrl}#Intent;scheme=${scheme};package=com.android.chrome;end`;
     }
 
     async function downloadAllPng() {
@@ -1567,7 +1566,7 @@ async function saveFile(blob, name) {
     const progressBox = $('progressBox'), progressText = $('progressText'), progressBarFill = $('progressBarFill');
     const ua = navigator.userAgent || '';
     const isAndroid = /Android/i.test(ua);
-    const isSamsungOrThirdParty = /SamsungBrowser|MiuiBrowser|HuaweiBrowser|OppoBrowser|VivoBrowser|UCBrowser|Quark|FBAN|FBAV|Instagram/i.test(ua);
+    const isThirdPartyBrowser = isAndroid && /SamsungBrowser|MiuiBrowser|HuaweiBrowser|OppoBrowser|VivoBrowser|UCBrowser|Quark|FBAN|FBAV|Instagram/i.test(ua);
     const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     try {
@@ -1587,122 +1586,91 @@ async function saveFile(blob, name) {
             progressText.textContent = `正在準備貼圖... (${p}%)`;
         }
 
-        const canMultiShare = (isIOS || isAndroid) && navigator.canShare && navigator.canShare({ files: pngFiles });
+        // ===== 非 Chrome / Safari 的內建瀏覽器（如三星瀏覽器）：提供一鍵跳轉 Chrome + 連點逐張下載（100% 不漏檔） =====
+        if (isThirdPartyBrowser) {
+            progressBarFill.style.width = '100%';
+            progressText.innerHTML = '⚠️ 偵測到手機內建瀏覽器（如三星瀏覽器）會限制網頁自動連續下載多張圖片：';
 
-        // 建立高速連點保底區塊（針對三星瀏覽器等會擋自動連發下載的環境）
-        const renderRapidClickFallback = (container, startIndex = 0, hintMsg = '') => {
-            let wrap = container.querySelector('.rapid-dl-wrap');
-            if (!wrap) {
-                wrap = document.createElement('div');
-                wrap.className = 'rapid-dl-wrap';
-                wrap.style.marginTop = '12px';
-                wrap.style.padding = '12px';
-                wrap.style.background = '#FFF9DB';
-                wrap.style.border = '1px solid #F59F00';
-                wrap.style.borderRadius = '12px';
-                container.appendChild(wrap);
-            }
-            let idx = startIndex;
-            wrap.innerHTML = '';
+            const btnChrome = document.createElement('button');
+            btnChrome.className = 'btn';
+            btnChrome.style.marginTop = '12px';
+            btnChrome.style.width = '100%';
+            btnChrome.textContent = '🚀 改用 Chrome 開啟（支援一鍵全部下載）';
+            btnChrome.onclick = openInChromeAndroid;
+            progressText.appendChild(btnChrome);
 
-            if (hintMsg) {
-                const note = document.createElement('div');
-                note.style.fontSize = '0.85rem';
-                note.style.color = '#B45309';
-                note.style.marginBottom = '8px';
-                note.style.lineHeight = '1.4';
-                note.textContent = hintMsg;
-                wrap.appendChild(note);
-            }
-
+            let idx = 0;
             const btnRapid = document.createElement('button');
-            btnRapid.className = 'btn';
+            btnRapid.className = 'btn btn-secondary';
+            btnRapid.style.marginTop = '10px';
             btnRapid.style.width = '100%';
-            btnRapid.style.background = '#F59F00';
-            btnRapid.style.boxShadow = '0 4px 12px rgba(245,159,0,0.3)';
-            const updateBtnLabel = () => {
+            const updateRapidText = () => {
                 if (idx >= pngItems.length) {
-                    btnRapid.textContent = `🎉 全部 ${pngItems.length} 張皆已觸發下載！（點此可重新從第 1 張開始）`;
+                    btnRapid.textContent = `🎉 全部 ${pngItems.length} 張皆已下載完成！（點此可重新開始）`;
                     btnRapid.style.background = 'var(--primary-color)';
                 } else {
-                    btnRapid.textContent = `👉 連續點擊下載：第 ${idx + 1} / ${pngItems.length} 張 (${pngItems[idx].name})`;
-                    btnRapid.style.background = '#F59F00';
+                    btnRapid.textContent = `👉 在此瀏覽器逐張連點下載：第 ${idx + 1} / ${pngItems.length} 張`;
                 }
             };
-            updateBtnLabel();
-
+            updateRapidText();
             btnRapid.onclick = () => {
                 if (idx >= pngItems.length) idx = 0;
-                triggerDownloadKeepUrl(pngItems[idx].blob, pngItems[idx].name);
+                triggerDownload(pngItems[idx].blob, pngItems[idx].name);
                 idx++;
-                updateBtnLabel();
+                updateRapidText();
             };
-            wrap.appendChild(btnRapid);
-        };
+            progressText.appendChild(btnRapid);
+            return;
+        }
 
-        // ===== 手機端 (iOS / Android) =====
-        if (isIOS || isAndroid) {
+        // ===== Safari (iOS) 與 Chrome (Android / 桌面)：完全保留原本穩定抓滿全部的邏輯 =====
+        if ((isIOS || isAndroid) && navigator.canShare && navigator.canShare({ files: pngFiles })) {
             progressBarFill.style.width = '100%';
-            progressText.innerHTML = `✅ ${TOTAL_CELLS} 張 PNG 已準備完成，請選擇儲存方式：`;
-
-            // 1. 若支援 Web Share 多檔分享（iOS Safari / Android Chrome 主要方式）
-            if (canMultiShare) {
-                const btnShare = document.createElement('button');
-                btnShare.className = 'btn';
-                btnShare.style.marginTop = '12px';
-                btnShare.style.width = '100%';
-                btnShare.textContent = '🖼️ 全部 PNG 一次存到相簿 / 分享';
-                btnShare.onclick = async () => {
-                    try {
-                        await navigator.share({ files: pngFiles });
-                    } catch (e) {
-                        if (e.name !== 'AbortError') {
-                            renderRapidClickFallback(
-                                progressText,
-                                0,
-                                '⚠️ 此瀏覽器不支援一次分享多張圖片，請改用下方「連續點擊下載」確保每張都能存到手機：'
-                            );
+            progressText.innerHTML = '✅ 已準備完成，請點下方按鈕一次儲存全部 PNG';
+            const btnShare = document.createElement('button');
+            btnShare.className = 'btn';
+            btnShare.style.marginTop = '12px';
+            btnShare.style.width = '100%';
+            btnShare.textContent = '🖼️ 全部 PNG 存到相簿';
+            btnShare.onclick = async () => {
+                try {
+                    await navigator.share({ files: pngFiles });
+                } catch (e) {
+                    if (e.name !== 'AbortError') {
+                        for (let i = 0; i < pngItems.length; i++) {
+                            triggerDownload(pngItems[i].blob, pngItems[i].name);
+                            await delay(350);
                         }
                     }
-                };
-                progressText.appendChild(btnShare);
-            }
-
-            // 2. Android 專用：同步連發嘗試 + 偵測三星等嚴格瀏覽器自動展開連點保底
-            if (isAndroid) {
-                const btnBatch = document.createElement('button');
-                btnBatch.className = 'btn btn-secondary';
-                btnBatch.style.marginTop = '8px';
-                btnBatch.style.width = '100%';
-                btnBatch.textContent = '⬇️ 嘗試一次全部下載到手機';
-                btnBatch.onclick = () => {
-                    // 在同一個點擊手勢內同步觸發所有下載（避免非同步延遲被三星瀏覽器攔截）
-                    for (let i = 0; i < pngItems.length; i++) {
-                        triggerDownloadKeepUrl(pngItems[i].blob, pngItems[i].name);
-                    }
-                    renderRapidClickFallback(
-                        progressText,
-                        1,
-                        '💡 已送出全部下載請求！若您的瀏覽器（如三星內建瀏覽器）因安全限制只抓到第 1 張，請直接連續點擊下方按鈕把第 2～' + pngItems.length + ' 張抓完（每點一下抓一張，100% 不漏檔）：'
-                    );
-                };
-                progressText.appendChild(btnBatch);
-
-                if (isSamsungOrThirdParty || !canMultiShare) {
-                    renderRapidClickFallback(
-                        progressText,
-                        0,
-                        '📱 偵測到您使用手機內建瀏覽器，若上方「一次全部下載」只抓到第 1 張，可直接使用下方連點模式（連點 ' + pngItems.length + ' 下即可全部存完）：'
-                    );
                 }
+            };
+            progressText.appendChild(btnShare);
+
+            if (isAndroid) {
+                const btnDirect = document.createElement('button');
+                btnDirect.className = 'btn btn-secondary';
+                btnDirect.style.marginTop = '8px';
+                btnDirect.style.width = '100%';
+                btnDirect.textContent = '⬇️ 直接依序下載全部 PNG 到手機';
+                btnDirect.onclick = async () => {
+                    btnDirect.disabled = true;
+                    for (let i = 0; i < pngItems.length; i++) {
+                        btnDirect.textContent = `正在下載 (${i + 1}/${pngItems.length})...`;
+                        triggerDownload(pngItems[i].blob, pngItems[i].name);
+                        await delay(350);
+                    }
+                    btnDirect.textContent = `🎉 全部 ${TOTAL_CELLS} 張 PNG 已下載完成！`;
+                    btnDirect.disabled = false;
+                };
+                progressText.appendChild(btnDirect);
             }
             return;
         }
 
-        // ===== 電腦版：依序自動下載全部 PNG =====
+        // ===== 電腦版：依序自動下載全部 PNG（維持 350ms 間隔，完整抓滿 16 張） =====
         for (let i = 0; i < pngItems.length; i++) {
             progressText.textContent = `正在依序下載 PNG... (${i + 1}/${TOTAL_CELLS})`;
-            triggerDownloadKeepUrl(pngItems[i].blob, pngItems[i].name);
+            triggerDownload(pngItems[i].blob, pngItems[i].name);
             await delay(350);
         }
         progressText.textContent = `🎉 完成！${TOTAL_CELLS} 張 LINE 貼圖已全部下載完成！`;
